@@ -639,3 +639,5 @@ body.cs-docked .cs-rgs{grid-template-columns:1fr}
 .bgl-c i{position:absolute;right:4px;bottom:2px;font-style:normal;font-size:11px;color:#fff;text-shadow:0 1px 3px #000}
 .bgl-c:hover{border-color:var(--ac,#0a84ff)}
 @media (max-width:600px){.bgi-card{flex-direction:column;align-items:stretch}.bgi-pv{max-width:none}.bgi-pv.sq{align-self:center;width:160px}}
+.v6-rxs{margin:8px 2px 2px;font:700 11px/1.2 Manrope,sans-serif;text-transform:uppercase;letter-spacing:.06em;opacity:.5}
+.v6-rxs:first-of-type{margin-top:2px}

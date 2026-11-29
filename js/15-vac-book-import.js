@@ -565,6 +565,7 @@
     if (!SB || !ME) return;
     const {data, error} = await SB.from("notifications").select("*").order("created_at", {ascending: false}).limit(60);
     if (!error) NTF = data || []; syncBell();
+    if (typeof v6LoadRx === "function") v6LoadRx(true);
   }
   function subscribeNtf(){
     if (!SB || !ME) return;
@@ -580,7 +581,12 @@
     if (n.kind === "slop_plan") return `${who} зовёт играть в СЛОПе`; if (n.kind === "slop_poll") return `${who} запустил голосование в СЛОПе`;
     return n.kind === "mention_post" ? `${who} отметил тебя в посте` : n.kind === "mention_comment" ? `${who} отметил тебя в комментарии` : n.kind === "comment" ? `${who} ответил на твой пост` : n.kind === "mention_event" ? `${who} отметил тебя на стене ${String(n.ref || "").startsWith("watch:") ? "кинопоказа" : "мероприятия"}` : n.kind === "tier_reply" ? `${who} ответил своей версией на твой тир-лист` : n.kind === "tier_comment" ? `${who} написал в тир-листе` : n.kind === "book_comment" ? `${who} ответил в книге жалоб` : n.kind === "suggest" ? `${who} предлагает тебе` : n.kind === "suggest_ok" ? `${who} сохранил себе то, что ты предложил` : `${who} зовёт тебя`; };
   const bellInv = () => (EV && ME ? myInvites() : []).map(m => ({inv: true, m, e: evById(m.event_id), ts: m.updated_at || (evById(m.event_id) || {}).created_at || ""})).filter(x => x.e);
-  const ntfUnread = () => NTF.filter(n => !n.read).length + bellInv().length;
+  // 7.41: реакции на мои записи — в колокольчик (берём из таблицы реакций, отдельной записи в уведомлениях нет)
+  const rxSeenTs = () => { let v = lsGet("nexus_rxseen"); if (!v){ v = new Date().toISOString(); lsSet("nexus_rxseen", v); } return Date.parse(v) || 0; };
+  const bellRx = () => (typeof V6RX !== "undefined" && V6RX && ME ? V6RX.filter(x => x.owner === ME.id && x.user_id !== ME.id) : [])
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 30).map(x => ({rx: true, x, ts: x.created_at}));
+  const rxUnread = r => (Date.parse(r.ts) || 0) > rxSeenTs();
+  const ntfUnread = () => NTF.filter(n => !n.read).length + bellInv().length + bellRx().filter(rxUnread).length;
   function syncBell(){ const b = $("bellBtn"); if (!b) return; const n = ntfUnread(), d = b.querySelector(".bell-n"); d.hidden = !n; d.textContent = n > 9 ? "9+" : n; b.classList.toggle("on", !!n); }
   function ntfGo(n){
     const [k, id] = String(n.ref || "").split(":"); if (!id) return;
@@ -600,15 +606,21 @@
   function bellPop(keep){
     document.querySelectorAll(".ntf-pop").forEach(x => x.remove()); if (!keep && ntfOpen){ ntfOpen = false; return; }
     ntfOpen = true; const b = $("bellBtn"), r = b.getBoundingClientRect(), pop = document.createElement("div"); pop.className = "ntf-pop";
-    const inv = bellInv(), all = [...inv, ...NTF.map(n => ({n, ts: n.created_at}))].sort((a, x) => String(x.ts).localeCompare(String(a.ts)));
-    pop.innerHTML = `<div class="ntf-h"><b>Уведомления</b>${NTF.some(n => !n.read) ? `<button type="button" data-ntfall="1">Прочитать всё</button>` : ""}</div><div class="ntf-l">${all.length ? all.map(x => {
+    if (!keep && typeof v6LoadRx === "function") v6LoadRx(true).then(() => { if (ntfOpen) bellPop(true); });
+    const inv = bellInv(), rxs = bellRx(), all = [...inv, ...rxs, ...NTF.map(n => ({n, ts: n.created_at}))].sort((a, x) => String(x.ts).localeCompare(String(a.ts)));
+    const rxL = typeof V6RK !== "undefined" ? Object.fromEntries([...V6RK, ...V6RE]) : {};
+    pop.innerHTML = `<div class="ntf-h"><b>Уведомления</b>${NTF.some(n => !n.read) || rxs.some(rxUnread) ? `<button type="button" data-ntfall="1">Прочитать всё</button>` : ""}</div><div class="ntf-l">${all.length ? all.map(x => {
       if (x.inv){ const e = x.e, f = e.kind === "watch" ? filmItem(e) : null;
         return `<button class="ntf-r unread" data-ntfev="${esc(evRoute(e))}">${avaHTML(profOf(x.m.invited_by || e.owner), "sm")}<span class="t"><span><b>${esc(frNick(x.m.invited_by || e.owner))}</b> зовёт ${e.kind === "watch" ? "смотреть" : "на"} «${esc(f ? f.title || e.title : e.title)}»</span><small>${esc(evIn(e) || evWhen(e))} · ждёт ответа</small></span><i class="ntf-k inv">${ICON.calendar}</i></button>`; }
+      if (x.rx){ const r = x.x, it = MYITEMS.find(i => i.id === r.item_id);
+        return `<button class="ntf-r${rxUnread(x) ? " unread" : ""}" data-ntfrx="${esc(r.item_id)}">${avaHTML(profOf(r.user_id), "sm")}<span class="t"><span><b>${esc(frNick(r.user_id))}</b> — «${esc(rxL[r.kind] || r.kind)}» на <b>${esc(it ? it.title : "твою запись")}</b></span><small>${esc(agoTs(r.created_at))}</small></span><i class="ntf-k">${ICON.people}</i></button>`; }
       const n = x.n; return `<button class="ntf-r${n.read ? "" : " unread"}" data-ntf="${esc(n.id)}">${avaHTML(profOf(n.actor), "sm")}<span class="t"><span>${ntfText(n)}</span>${n.body ? `<em>«${esc(n.body)}»</em>` : ""}<small>${esc(agoTs(n.created_at))}</small></span><i class="ntf-k">${n.kind === "comment" || n.kind === "book_comment" ? ICON.chat : n.kind === "tier_reply" ? ICON.tiers : n.kind === "suggest" || n.kind === "suggest_ok" ? ICON.film : /^place_/.test(n.kind) ? ICON.pin : "@"}</i></button>`; }).join("")
-      : `<p class="ntf-e">Пока тихо. Сюда придут упоминания, ответы на посты и приглашения.</p>`}</div>`;
+      : `<p class="ntf-e">Пока тихо. Сюда придут упоминания, ответы на посты, реакции на твои записи и приглашения.</p>`}</div>`;
     document.body.appendChild(pop);
     const w = pop.offsetWidth; pop.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.right - w)) + "px"; pop.style.top = (r.bottom + 8) + "px";
     const unread = NTF.filter(n => !n.read).map(n => n.id);
+    const rxTop = rxs.length ? Math.max(...rxs.map(r => Date.parse(r.ts) || 0)) : 0;
+    if (rxTop > rxSeenTs()) setTimeout(() => { if (!ntfOpen) return; lsSet("nexus_rxseen", new Date(rxTop).toISOString()); syncBell(); }, 1500);
     if (unread.length) setTimeout(async () => { if (!ntfOpen) return; const {error} = await SB.from("notifications").update({read: true}).in("id", unread); if (!error){ NTF.forEach(n => { if (unread.includes(n.id)) n.read = true; }); syncBell(); } }, 1500);
   }
   document.addEventListener("click", async e => {
@@ -617,8 +629,9 @@
     const pop = t.closest(".ntf-pop");
     if (!pop && ntfOpen){ ntfOpen = false; document.querySelectorAll(".ntf-pop").forEach(x => x.remove()); return; }
     if (!pop) return;
-    const r = t.closest("[data-ntf]"), ev = t.closest("[data-ntfev]"), all = t.closest("[data-ntfall]");
-    if (all){ const ids = NTF.filter(n => !n.read).map(n => n.id); if (ids.length){ await SB.from("notifications").update({read: true}).in("id", ids); NTF.forEach(n => n.read = true); syncBell(); bellPop(true); } return; }
+    const r = t.closest("[data-ntf]"), ev = t.closest("[data-ntfev]"), all = t.closest("[data-ntfall]"), rxb = t.closest("[data-ntfrx]");
+    if (rxb){ ntfOpen = false; pop.remove(); const id = rxb.dataset.ntfrx; if (MYITEMS.some(i => i.id === id)) openFull(id); else toast("Запись уже удалена"); return; }
+    if (all){ const rt = bellRx().map(x => Date.parse(x.ts) || 0); if (rt.length) lsSet("nexus_rxseen", new Date(Math.max(Date.now(), ...rt)).toISOString()); const ids = NTF.filter(n => !n.read).map(n => n.id); if (ids.length){ await SB.from("notifications").update({read: true}).in("id", ids); NTF.forEach(n => n.read = true); syncBell(); bellPop(true); } return; }
     if (ev){ ntfOpen = false; pop.remove(); go(ev.dataset.ntfev); return; }
     if (r){ const n = NTF.find(x => x.id === r.dataset.ntf); ntfOpen = false; pop.remove(); if (n) ntfGo(n); }
   });

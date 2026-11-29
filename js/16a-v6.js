@@ -23,7 +23,7 @@
       const r = await fetchAll(() => SB.from("item_reactions").select("*"), ["owner", "item_id", "user_id", "kind"]);
       if (r.error){ if (/item_reactions|does not exist|schema cache/i.test(r.error.message || "")) V6RX_OFF = true; else logErr("загрузка реакций", r.error); V6RX = []; }
       else V6RX = r.data || [];
-      v6RxLoading = null; v6ActCache = null; render();
+      v6RxLoading = null; v6ActCache = null; render(); if (typeof syncBell === "function") syncBell();
     })();
     return v6RxLoading;
   }
@@ -227,10 +227,15 @@
   });
   function v6RxCard(){
     if (!ME || V6RX_OFF) return ""; if (!V6RX){ v6LoadRx(); return ""; }
-    const got = V6RX.filter(x => x.owner === ME.id && x.user_id !== ME.id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at))).slice(0, 6);
-    if (!got.length) return "";
+    const byNew = (a, b) => String(b.created_at).localeCompare(String(a.created_at));
+    const got = V6RX.filter(x => x.owner === ME.id && x.user_id !== ME.id).sort(byNew).slice(0, 6);
+    // 7.41: и свои реакции — кому и что ты накидал
+    const gave = V6RX.filter(x => x.user_id === ME.id && x.owner !== ME.id).sort(byNew).slice(0, 6);
+    if (!got.length && !gave.length) return "";
     const L = Object.fromEntries([...V6RK, ...V6RE]);
-    return `<div class="pf-card v6-rxc"><h3>${ICON.people}Реакции на твои записи</h3>${got.map(x => { const it = MYITEMS.find(i => i.id === x.item_id); return `<button type="button" class="v6-rxr" ${it ? `data-id="${esc(it.id)}"` : ""}>${avaHTML(profOf(x.user_id), "sm")}<span><b>${esc(frNick(x.user_id))}</b> — «${esc(L[x.kind] || x.kind)}» на <b>${esc(it ? it.title : "запись")}</b><small>${esc(agoTs(x.created_at))}</small></span></button>`; }).join("")}</div>`;
+    const gotH = got.map(x => { const it = MYITEMS.find(i => i.id === x.item_id); return `<button type="button" class="v6-rxr" ${it ? `data-id="${esc(it.id)}"` : ""}>${avaHTML(profOf(x.user_id), "sm")}<span><b>${esc(frNick(x.user_id))}</b> — «${esc(L[x.kind] || x.kind)}» на <b>${esc(it ? it.title : "запись")}</b><small>${esc(agoTs(x.created_at))}</small></span></button>`; }).join("");
+    const gaveH = gave.map(x => { const it = FR && FR.items.find(i => i.uid === x.owner && i.id === x.item_id); return `<button type="button" class="v6-rxr" ${it ? `data-relmore="${esc(x.owner + "/" + x.item_id)}"` : ""}>${avaHTML(profOf(x.owner), "sm")}<span>Ты — «${esc(L[x.kind] || x.kind)}» на <b>${esc(it ? it.title : "запись")}</b> у <b>${esc(frNick(x.owner))}</b><small>${esc(agoTs(x.created_at))}</small></span></button>`; }).join("");
+    return `<div class="pf-card v6-rxc"><h3>${ICON.people}Реакции</h3>${got.length ? `<div class="v6-rxs">На твои записи</div>${gotH}` : ""}${gave.length ? `<div class="v6-rxs">Ты накидал</div>${gaveH}` : ""}</div>`;
   }
   // ---- итоги недели (в «Активности»)
   function v6WeekCard(){
