@@ -742,7 +742,7 @@
       if (isNew && isGame(body) && (body.status === "done" || body.status === "dropped" || body.status === "youtube")) body.addedDone = true;
       if (isNew && pfPend && Date.now() - pfPend.t < 15 * 6e4 && (pfPend.kind === "games") === isGame(body)){ body[pfPend.flag] = true; body[pfPend.flag + "At"] = body.updatedAt; pfPend = null; }
       if (isNew){ body.createdAt = body.updatedAt; id = (await db.collection("items").add(body)).id; }
-      else await db.doc("items/" + it.id).update(body);
+      else await db.doc("items/" + it.id).update(epMark(it, body));
       toast(isNew ? "Добавлено" : "Сохранено");
       openId = null;
       if (body.status === "future" || body.status === "soon"){ closeView(); return; }

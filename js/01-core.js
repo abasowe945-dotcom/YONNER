@@ -162,7 +162,7 @@
     mine:(a,b)=>byOrd(a,b)
   })[key];
   const sortOpts = cur => [["mine","Мой порядок"],["recent","Недавние"],["rating","По оценке"],["year","По дате выхода"],["title","По названию"]].map(([v,l]) => `<option value="${v}"${v===cur?" selected":""}>${l}</option>`).join("");
-  const write = (id, patch) => db.doc("items/" + id).update({...patch, updatedAt: now()});
+  const write = (id, patch) => db.doc("items/" + id).update({...epMark(items.find(i => i.id === id), patch), updatedAt: now()});
 
   // ================= постер =================
   const posStyle = p => { p = p || {}; const x = p.x ?? 50, y = p.y ?? 50, s = p.s ?? 1; return `object-position:${x}% ${y}%;transform:scale(${s});transform-origin:${x}% ${y}%`; };
@@ -390,6 +390,23 @@
     return d >= STALE_DAYS ? d : null;
   }
   const isSeries = it => !isGame(it) && (it.type === "series" || it.type === "anime");
+  // 7.16: отметка серий для ленты — epFrom..epWatched за один заход (серии в пределах 6 часов склеиваются), epAt — когда отметил
+  function epMark(it, patch){
+    if (!it || !patch || !("epWatched" in patch) || isGame(it) || !(isSeries(it) || isSeries(patch))) return patch;
+    const o = +it.epWatched || 0, w = +patch.epWatched || 0, st = patch.status || it.status;
+    if (w <= o || st !== "playing"){ if (it.epAt && w < (+it.epFrom || 0)) return {...patch, epAt: null, epFrom: null}; return patch; }
+    const glue = it.epAt && it.epFrom && Date.now() - Date.parse(it.epAt) < 6 * 36e5 && +it.epFrom <= o + 1;
+    return {...patch, epAt: now(), epFrom: glue ? +it.epFrom : o + 1};
+  }
+  // «посмотрел 5 серию» / «посмотрел серии 3–5» — если последняя правка карточки была именно отметкой серий
+  function epVerb(it){
+    if (!it || isGame(it) || it.status !== "playing" || !it.epAt || !(+it.epWatched > 0)) return null;
+    const upd = it._upd || it.updatedAt; if (upd && Math.abs(Date.parse(upd) - Date.parse(it.epAt)) > 10 * 6e4) return null;
+    const w = +it.epWatched, f = Math.min(w, Math.max(1, +it.epFrom || w));
+    return f === w ? `посмотрел ${w} серию` : `посмотрел серии ${f}–${w}`;
+  }
+  const epInfo = it => { const w = +it.epWatched || 0, t = +it.epTotal || 0, arr = Array.isArray(it.seasonEps) && it.seasonEps.every(n => n > 0) ? it.seasonEps.map(Number) : null, p = arr ? seasonPos(arr, w) : null;
+    return [p, t ? `${w} из ${t}` : null].filter(Boolean).join(" · "); };
   async function epStep(it, delta){
     const total = +it.epTotal || 0, w = Math.max(0, Math.min(total || 9999, (+it.epWatched || 0) + delta));
     if (w === (+it.epWatched || 0)) return;

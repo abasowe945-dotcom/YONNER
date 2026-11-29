@@ -330,6 +330,7 @@
   const verbOf = it => {
     if (isGame(it)){ const s = gStatus(it.status);
       return it.status === "future" ? "хочет поиграть в" : it.status === "soon" ? "ждёт релиз" : s === "done" ? "прошёл" : s === "youtube" ? "посмотрел прохождение" : s === "dropped" ? "дропнул" : s === "endless" ? "залип в" : "играет в"; }
+    const ev = epVerb(it); if (ev) return ev;
     return it.status === "future" ? "хочет посмотреть" : it.status === "soon" ? "ждёт премьеру" : it.status === "done" || it.status === "played" ? "посмотрел" : it.status === "dropped" ? "бросил" : it.status === "paused" ? "отложил" : "смотрит";
   };
   function renderPeople(){

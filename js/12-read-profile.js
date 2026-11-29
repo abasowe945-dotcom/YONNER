@@ -656,7 +656,7 @@
       } else {
         if (it.status === "future") add(it.createdAt, "хочет посмотреть"); else if (it.status === "soon") add(it.createdAt, "ждёт премьеру");
         else if (it.status === "done" || it.status === "played") add(it.date || it.createdAt, "посмотрел"); else if (it.status === "dropped") add(it.updatedAt || it.createdAt, "бросил");
-        else if (it.status === "paused") add(it.updatedAt || it.createdAt, "отложил"); else add(it.date || it.createdAt, "смотрит");
+        else if (it.status === "paused") add(it.updatedAt || it.createdAt, "отложил"); else { const ev = epVerb(it); if (ev && it.epAt) add(localDate(new Date(it.epAt)), ev); else add(it.date || it.createdAt, "смотрит"); }
       }
     }
     for (const r of FR.reads || []){
@@ -995,7 +995,7 @@
       return e.soc ? `<li class="fg-e"><time>${esc(feedTime(e.ts))}</time><button class="fg-t" data-actref="${esc(e.ref || "")}"><span class="vb">${esc(e.verb)}</span>${e.title ? ` <b>${esc(e.title)}</b>` : ""}${e.verb.includes(e.tag) ? "" : ` <em>${esc(e.tag)}</em>`}${e.q ? `<small class="fg-q">«${esc(e.q)}»</small>` : ""}</button></li>`
         : e.slop ? `<li class="fg-e"><time>${esc(feedTime(e.ts))}</time><button class="fg-t" data-slopgo="${esc(e.slop)}"><span class="vb">${esc(e.verb)}</span> <b>${esc(e.title)}</b> <em>СЛОП</em></button></li>`
         : e.join ? `<li class="fg-e"><time>${esc(feedTime(e.ts))}</time><span class="vb">${esc(e.verb)}</span></li>`
-        : `<li class="fg-e"><time>${esc(feedTime(e.ts))}</time><button class="fg-t" ${e.rd ? `data-frd="${esc(e.uid + "/" + e.rd.id)}"` : `data-fi="${esc(e.uid + "/" + e.it.id)}"`}><span class="vb">${esc(e.verb)}</span> <b>${esc(evTitle(e))}</b> <em>${esc(evKind(e))}</em>${r != null ? ` <span class="fg-r ${rateCls(r)}">${num1(r)}</span>` : ""}${e.it && v6IsFirst(e.uid, e.it.id) ? `<span class="v6-first" title="Первым на сайте добавил это">первым на сайте</span>` : ""}</button>${e.it ? v6Rx(e.uid, e.it.id) : ""}</li>`; };
+        : `<li class="fg-e"><time>${esc(feedTime(e.ts))}</time><button class="fg-t" ${e.rd ? `data-frd="${esc(e.uid + "/" + e.rd.id)}"` : `data-fi="${esc(e.uid + "/" + e.it.id)}"`}><span class="vb">${esc(e.verb)}</span> <b>${esc(evTitle(e))}</b> <em>${esc(evKind(e))}</em>${e.it && /серию|серии \d/.test(e.verb) && epInfo(e.it) ? `<small class="fg-ep">${esc(epInfo(e.it))}</small>` : ""}${r != null ? ` <span class="fg-r ${rateCls(r)}">${num1(r)}</span>` : ""}${e.it && v6IsFirst(e.uid, e.it.id) ? `<span class="v6-first" title="Первым на сайте добавил это">первым на сайте</span>` : ""}</button>${e.it ? v6Rx(e.uid, e.it.id) : ""}</li>`; };
     return `<article class="fg"><button class="fg-a" data-user="${esc(g.uid)}">${avaHTML(p)}</button>
       <div class="fg-b"><div class="fg-h"><button class="fg-n" data-user="${esc(g.uid)}">${esc(p.nick || "кто-то")}</button><span class="fg-d">${esc(feedAgo(g.ts))}</span>${g.ev.length > 1 ? `<span class="fg-c">${g.ev.length} ${plural(g.ev.length, "действие", "действия", "действий")}</span>` : ""}</div>${stLine(p)}
         <ul class="fg-l fg-tl">${shown.map(li).join("")}</ul>
@@ -1006,7 +1006,7 @@
   function feedGroupSheet(i){
     const g = FGROUPS[i]; if (!g) return; const p = profOf(g.uid);
     const row = e => { const r = evRate(e);
-      return `<button class="fgs-r" ${e.rd ? `data-frd="${esc(e.uid + "/" + e.rd.id)}"` : `data-fi="${esc(e.uid + "/" + e.it.id)}"`}>${e.rd ? rCover(e.rd) : posterHTML(e.it, {rate: false, tgt: false})}<span class="t"><span class="vb">${esc(feedTime(e.ts))} · ${esc(e.verb)}</span><b>${esc(evTitle(e))}</b><small>${esc(evKind(e))}${e.it && genres(e.it)[0] ? " · " + esc(genres(e.it)[0].toLowerCase()) : ""}</small></span>${r != null ? `<span class="r ${rateCls(r)}">${num1(r)}</span>` : ""}</button>`; };
+      return `<button class="fgs-r" ${e.rd ? `data-frd="${esc(e.uid + "/" + e.rd.id)}"` : `data-fi="${esc(e.uid + "/" + e.it.id)}"`}>${e.rd ? rCover(e.rd) : posterHTML(e.it, {rate: false, tgt: false})}<span class="t"><span class="vb">${esc(feedTime(e.ts))} · ${esc(e.verb)}</span><b>${esc(evTitle(e))}</b><small>${esc(evKind(e))}${e.it && /серию|серии \d/.test(e.verb) && epInfo(e.it) ? " · " + esc(epInfo(e.it)) : ""}${e.it && genres(e.it)[0] ? " · " + esc(genres(e.it)[0].toLowerCase()) : ""}</small></span>${r != null ? `<span class="r ${rateCls(r)}">${num1(r)}</span>` : ""}</button>`; };
     const last = g.ev[g.ev.length - 1];
     const s = openSheet(`<div class="fgs-h">${avaHTML(p, "md")}<div><h3>${esc(p.nick || "")}</h3><p class="sub">${g.ev.length} ${plural(g.ev.length, "действие", "действия", "действий")} · ${esc(feedTime(last.ts))} — ${esc(feedTime(g.ts))}</p></div><button class="ib" data-user="${esc(g.uid)}">Профиль</button></div>
       <div class="fgs">${g.ev.filter(e => !e.join || e.slop || e.soc).map(e => e.soc || e.slop ? socRow(e) : row(e)).join("")}</div>`, {wide: true});
