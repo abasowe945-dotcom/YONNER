@@ -964,11 +964,13 @@
   const evTs = x => x._upd || x.updatedAt || x.createdAt || "";
   function feedGroups(){
     const evs = [];
-    for (const it of FR.items){ if (ME && it.uid === ME.id) continue; const ts = evTs(it); if (ts) evs.push({it, uid: it.uid, ts, verb: verbOf(it)}); }
-    for (const r of FR.reads || []){ if (ME && r.uid === ME.id) continue; const ts = evTs(r), st = rNorm(r.status); if (ts) evs.push({rd: r, uid: r.uid, ts, verb: st === "done" ? "прочитал" : st === "reading" ? "читает" : st === "dropped" ? "бросил" : "хочет прочитать"}); }
+    // 7.41: свои действия тоже в ленте — свои записи берём из полки (они свежее, чем копия в списке друзей)
+    const mineIts = ME ? MYITEMS.map(it => ({...it, uid: ME.id, _upd: it._upd || it.updatedAt})) : [];
+    for (const it of [...FR.items.filter(i => !ME || i.uid !== ME.id), ...mineIts]){ const ts = evTs(it); if (ts) evs.push({it, uid: it.uid, ts, verb: verbOf(it)}); }
+    for (const r of FR.reads || []){ const ts = evTs(r), st = rNorm(r.status); if (ts) evs.push({rd: r, uid: r.uid, ts, verb: st === "done" ? "прочитал" : st === "reading" ? "читает" : st === "dropped" ? "бросил" : "хочет прочитать"}); }
     FR.profiles.filter(p => p.created_at && ME && p.user_id !== ME.id && Date.now() - Date.parse(p.created_at) < 60 * 864e5)
       .forEach(p => evs.push({join: true, uid: p.user_id, ts: p.created_at, verb: "присоединился к NEXUS"}));
-    if (SL && ME) slEvents().filter(e => e.uid && e.uid !== ME.id && Date.now() - Date.parse(e.ts) < 30 * 864e5).slice(0, 40).forEach(e => evs.push({join: true, slop: e.id, uid: e.uid, ts: new Date(e.ts).toISOString(), verb: e.verb === "добавил игру" ? "добавил в СЛОП" : e.verb, title: e.title}));
+    if (SL && ME) slEvents().filter(e => e.uid && Date.now() - Date.parse(e.ts) < 30 * 864e5).slice(0, 40).forEach(e => evs.push({join: true, slop: e.id, uid: e.uid, ts: new Date(e.ts).toISOString(), verb: e.verb === "добавил игру" ? "добавил в СЛОП" : e.verb, title: e.title}));
     socEvents().forEach(e => evs.push(e));
     evs.sort((x, y) => String(y.ts).localeCompare(String(x.ts)));
     const groups = [];
@@ -1019,7 +1021,7 @@
   function socEvents(){
     if (!ME) return [];
     const out = [], since = Date.now() - 30 * 864e5;
-    const add = (uid, ts, verb, title, tag, ref, q) => { if (!uid || uid === ME.id || !ts) return; const t = Date.parse(ts); if (!(t > since)) return;
+    const add = (uid, ts, verb, title, tag, ref, q) => { if (!uid || !ts) return; if (uid === ME.id) verb = verb.replace(/(^|\s)тво(?=[йюеёи])/g, "$1сво"); const t = Date.parse(ts); if (!(t > since)) return;
       out.push({join: true, soc: true, uid, ts: new Date(t).toISOString(), verb, title: title || "", tag, ref, q: q ? cut(q) : ""}); };
     const of = (uid, mine, noun) => uid === ME.id ? mine : `${noun} ${nickOf(uid)}`;
     try {

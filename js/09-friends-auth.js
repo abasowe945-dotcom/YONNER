@@ -256,7 +256,9 @@
       <a class="fv-back" href="#user:${esc(FV)}">‹ Профиль</a></div>`;
   }
   function friendItemSheet(key){
-    const [uid, id] = key.split("/"); const it = FR && FR.items.find(i => i.uid === uid && i.id === id); if (!it) return;
+    const [uid, id] = key.split("/");
+    if (ME && uid === ME.id && !FV && items.some(i => i.id === id)){ openItem(id); return; } // своя запись из ленты — открываем как свою
+    const it = FR && FR.items.find(i => i.uid === uid && i.id === id); if (!it) return;
     if (it._lite && !FR_LITE_OFF){ frFull(uid).then(ok => { if (ok) friendItemSheet(key); else friendItemSheet2(it, uid); }); return; }
     friendItemSheet2(it, uid);
   }
