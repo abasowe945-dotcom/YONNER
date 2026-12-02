@@ -3,7 +3,7 @@
   // пока не нажато «Применить». Черновик — копия profiles.cosm; она же стоит в LY_ED и CS_PREV,
   // поэтому профиль рисуется из неё тем же кодом, что и всегда. Аватарка и фон страницы лежат в ED7.prof.
   let ED7 = null;
-  const ed7On = () => !!(ME && IS_ADMIN); // пока редактор видит только владелец; открыть всем — заменить на !!ME
+  const ed7On = () => !!ME; // 7.42: редактор открыт всем; свои рамки и стили по-прежнему загружает только владелец
 
   const E9_SHELVES = [["me", "Аватар, рамка, ник", "Аватар и ник", "img"], ["look", "Фон, шапка, окошки, украшения", "Вид", "palette"], ["lay", "Раскладка", "Раскладка", "grid"], ["th", "Мои темы", "Темы", "star"]];
   const E9_GRID = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v5H4zM4 13h9v7H4zM17 13h3v7h-3z"/></svg>`;
@@ -171,17 +171,38 @@
     q("#e9Ok").onclick = done; q("#e9No").onclick = () => s.close(); q("#e9Nm").onkeydown = e => { if (e.key === "Enter") done(); };
     setTimeout(() => q("#e9Nm").focus(), 80);
   }
+  // новая тема или поверх одной из своих; если тему только что примеряли — по умолчанию предлагаем заменить её
   function e9SaveTheme(){
-    if (e9Saved().length >= E9_THEMES_MAX){ toast(`Тем уже ${E9_THEMES_MAX} — удали ненужную в «Моих темах»`); e9Shelf("th"); return; }
-    e9NameSheet("Сохранить как тему", "", false, async (name, share) => {
-      if (!ED7) return false;
+    const list = e9Saved(), full = list.length >= E9_THEMES_MAX;
+    let to = (list.find(t => t.id === ED7.theme) || (full ? list[0] : null) || {}).id || "";
+    const s = openSheet(`<h3>Сохранить как тему</h3>
+      ${list.length ? `<div class="av-lb">Куда</div><div class="e9-to" id="e9To">${full ? "" : `<button type="button" data-to="">+ Новая тема</button>`}${list.map(t => `<button type="button" data-to="${esc(t.id)}">Заменить «${esc(t.name || "Без названия")}»</button>`).join("")}</div>${full ? `<p class="sub">Тем уже ${E9_THEMES_MAX} — новую можно сохранить только поверх одной из них.</p>` : ""}` : ""}
+      <label class="f">Название<input class="in" id="e9Nm" maxlength="40" placeholder="Например: Ночная смена"></label>
+      <label class="cs-sw"><input type="checkbox" id="e9Sh"><span><b>Поделиться с друзьями</b><small>без галочки тема видна только в твоих «Моих темах»</small></span></label>
+      <div class="acts" style="margin-top:14px"><button type="button" class="ib blue" id="e9Ok">Сохранить</button><button type="button" class="ib" id="e9No">Отмена</button></div>`);
+    const q = x => s.el.querySelector(x);
+    const pick = id => { to = id; const t = list.find(x => x.id === id);
+      q("#e9Nm").value = t ? t.name || "" : ""; q("#e9Sh").checked = !!t && t.share !== false; q("#e9Ok").textContent = t ? "Заменить тему" : "Сохранить";
+      s.el.querySelectorAll("[data-to]").forEach(b => b.setAttribute("aria-pressed", b.dataset.to === id)); };
+    const done = async () => {
+      const name = q("#e9Nm").value.trim().slice(0, 40); if (!name){ toast("Напиши название"); return; }
+      const share = q("#e9Sh").checked; q("#e9Ok").disabled = true;
       try {
+        if (!ED7) return;
         await e9Upload();
-        const t = {id: "t" + Date.now().toString(36), name, look: e9Look(), at: today(), share};
-        if (!(await e9SaveList([t, ...e9Saved()]))) return false;
-        toast(`Тема «${name}» сохранена. Профиль пока прежний — «Применить», чтобы поставить`); e9Shelf("th"); return true;
-      } catch(err){ e9Fail(err, "оформление: тема"); return false; }
-    });
+        const old = e9Saved().find(x => x.id === to);
+        const t = {...(old || {}), id: old ? old.id : "t" + Date.now().toString(36), name, look: e9Look(), at: today(), share};
+        if (await e9SaveList(old ? e9Saved().map(x => x.id === old.id ? t : x) : [t, ...e9Saved()])){
+          ED7.theme = t.id; s.close();
+          toast(`Тема «${name}» ${old ? "обновлена" : "сохранена"}. Профиль пока прежний — «Применить», чтобы поставить`); e9Shelf("th"); return;
+        }
+      } catch(err){ e9Fail(err, "оформление: тема"); }
+      q("#e9Ok").disabled = false;
+    };
+    if (list.length) q("#e9To").onclick = e => { const b = e.target.closest("[data-to]"); if (b) pick(b.dataset.to); };
+    q("#e9Ok").onclick = done; q("#e9No").onclick = () => s.close(); q("#e9Nm").onkeydown = e => { if (e.key === "Enter") done(); };
+    pick(to);
+    if (!to) setTimeout(() => q("#e9Nm").focus(), 80);
   }
 
   // ---- картинки: аватарка, шапка, фон страницы, видео, стикеры, звук
@@ -189,13 +210,17 @@
   const e9Ava = file => avaSheet(false, {prof: ED7.prof, file, done: st => { if (!ED7) return; Object.assign(ED7.prof, st); e9Redo(); }});
   const e9PageBg = file => pfBgSheet({prof: ED7.prof, file, done: patch => { if (!ED7) return; Object.assign(ED7.prof, patch);
     const x = ED7.d.bgx; if (x){ delete x.media; delete x.grad; } e9Redo(); }});
+  async function e9Shrink(f, maxW, maxMB, where){
+    try { const bm = await createImageBitmap(f), k = Math.min(1, maxW / bm.width);
+      if (k >= 1 && f.size <= maxMB * 1024 * 1024) return f;
+      const c = document.createElement("canvas"); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+      return await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("canvas")), "image/jpeg", .88));
+    } catch(err){ logErr(where, err); return f; }
+  }
   async function e9Hdr(f){
     if (!ED7 || !f || !f.type.startsWith("image/")) return;
     if (f.type === "image/gif" && f.size > 12 * 1024 * 1024){ toast("Гифка тяжелее 12 МБ — профиль будет тормозить. Сожми её"); return; }
-    if (f.type !== "image/gif"){ try { const bm = await createImageBitmap(f), k = Math.min(1, 2400 / bm.width);
-        if (k < 1 || f.size > 2.5 * 1024 * 1024){ const c = document.createElement("canvas"); c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
-          f = await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(new Error("canvas")), "image/jpeg", .88)); }
-      } catch(err){ logErr("шапка: сжатие картинки", err); } }
+    if (f.type !== "image/gif") f = await e9Shrink(f, 2400, 2.5, "шапка: сжатие картинки");
     if (!ED7) return;
     ED7.d.hdr = {h: "m", dim: 35, blur: 0, ...(ED7.d.hdr || {}), img: URL.createObjectURL(f), s: 1, x: 50, y: 50, v: undefined, pst: undefined};
     e9Redo();
@@ -225,7 +250,7 @@
   async function e9FromSteam(r){
     const v = r.media === "video" || undefined, lib = bgLib(); let libNew = false;
     const keep = (k, o, key) => { lib[k] = [o, ...lib[k].filter(x => x[key] !== o[key])].slice(0, 60); libNew = true; };
-    if (r.target === "avatar"){ const P = e9P(); ED7.prof.ava_cfg = {...(P.ava_cfg || {}), gif: r.path, gp: {x: 50, y: 50, s: 1}}; if (!P.avatar) ED7.prof.avatar = r.path; }
+    if (r.target === "avatar"){ const patch = await avaFromAnim(r.path, e9P(), async b => ({id: URL.createObjectURL(b)})); if (!ED7) return false; Object.assign(ED7.prof, patch); }
     else if (r.target === "frame"){ if (!r.cosmetic_id) throw new Error("рамка не создалась"); await loadCosm(true); if (ED7) ED7.d.frame = r.cosmetic_id; }
     else if (r.target === "header"){ const h = ED7.d.hdr || {}; ED7.d.hdr = {img: r.path, v, pst: r.poster_path || undefined, h: h.h || "l", dim: 25, s: 1, x: 50, y: 50, blur: 0}; keep("bg", {id: r.path, v, pst: r.poster_path || undefined, t: r.title}, "id"); }
     else if (r.target === "bg"){ const x = ED7.d.bgx = ED7.d.bgx || {}; x.media = {id: r.path, v, pst: r.poster_path || undefined}; delete x.grad; keep("bg", {id: r.path, v, pst: r.poster_path || undefined, t: r.title}, "id"); }
@@ -251,15 +276,63 @@
   const e9Name = k => (CS_FLOORS.find(f => f[0] === k) || [0, LY_NAME[k] || k])[1];
 
   // ---- кадр прямо по картинке: тянем мышкой или пальцем, колесо — масштаб
-  const e9CropObj = k => !ED7 ? null : k === "hdr" ? ED7.d.hdr : ED7.d.bgx && ED7.d.bgx.media;
+  const e9CropObj = k => !ED7 ? null : k === "hdr" ? ED7.d.hdr : k === "bb" ? ED7.d.bb[ED7.bb] : ED7.d.bgx && ED7.d.bgx.media;
+  const e9CropPath = k => k === "hdr" ? "hdr" : k === "bb" ? "bb." + ED7.bb : "bgx.media";
   const e9CropCss = o => { const x = csNum(o.x, 0, 100, 50), y = csNum(o.y, 0, 100, 50); return {backgroundPosition: `${x}% ${y}%`, objectPosition: `${x}% ${y}%`, transform: `scale(${csNum(o.s, 1, 3, 1)})`, transformOrigin: `${x}% ${y}%`}; };
-  function e9Crop(k, url, video){
-    const c = e9CropCss(e9CropObj(k) || {}), st = `background-position:${c.backgroundPosition};object-position:${c.objectPosition};transform:${c.transform};transform-origin:${c.transformOrigin}`;
-    return `<div class="e9-crop" data-e9crop="${k}" data-e9drop="${k === "hdr" ? "hdr" : "media"}">${video ? `<video src="${esc(video)}" muted autoplay loop playsinline style="${st}"></video>` : `<i style="${url ? `background-image:url('${esc(url)}');` : ""}${st}"></i>`}<span>Тяни — сдвиг, колесо — масштаб</span></div>`;
+  // у фона окошка кадр показывает ещё размытие и яркость; r — во сколько раз кадр меньше настоящего окошка
+  function e9CropStyle(k, o, r){
+    const c = e9CropCss(o);
+    if (k !== "bb") return c;
+    const v = stBbVal(o), blur = v.blur * r;
+    return {...c, inset: `${-2 * blur}px`, width: "auto", height: "auto", filter: `blur(${blur.toFixed(1)}px) brightness(${v.br / 100})`};
+  }
+  const e9CssText = c => Object.entries(c).map(([k, v]) => `${k.replace(/[A-Z]/g, m => "-" + m.toLowerCase())}:${v}`).join(";");
+  function e9Crop(k, url, video, size){
+    const r = size ? size.r : 1, st = e9CssText(e9CropStyle(k, e9CropObj(k) || {}, r));
+    return `<div class="e9-crop" data-e9crop="${k}" data-e9drop="${k === "hdr" ? "hdr" : k === "bb" ? "bb" : "media"}"${size ? ` data-r="${r}" style="${size.css}"` : ""}>${video ? `<video src="${esc(video)}" muted autoplay loop playsinline style="${st}"></video>` : `<i style="${url ? `background-image:url('${esc(url)}');` : ""}${st}"></i>`}<span>Тяни — сдвиг, колесо — масштаб</span></div>`;
   }
   function e9CropPaint(){
-    document.querySelectorAll("#ed7 [data-e9crop]").forEach(f => { const o = e9CropObj(f.dataset.e9crop), i = f.querySelector("i,video"); if (o && i) Object.assign(i.style, e9CropCss(o)); });
+    document.querySelectorAll("#ed7 [data-e9crop]").forEach(f => { const k = f.dataset.e9crop, o = e9CropObj(k), i = f.querySelector("i,video"); if (o && i) Object.assign(i.style, e9CropStyle(k, o, +f.dataset.r || 1)); });
   }
+
+  // ---- фон одного окошка: настраивается прямо в панели, как шапка и фон страницы
+  const e9BlockEl = k => document.querySelector(`#aMain .pf .ly-b[data-lyk="${CSS.escape(k || "")}"]`);
+  // кадр в панели повторяет пропорции настоящего окошка, чтобы было видно ровно то, что получится
+  function e9BbSize(k){
+    const el = e9BlockEl(k), b = el && el.getBoundingClientRect(), w = b && b.width ? b.width : 600, h = b && b.height ? b.height : 300;
+    const side = document.getElementById("ed7"), pw = Math.max(200, (side ? side.clientWidth : 380) - 50), cw = Math.min(pw, 220 * w / h), ch = cw * h / w;
+    return {r: +(cw / w).toFixed(3), css: `width:${Math.round(cw)}px;height:${Math.round(ch)}px;flex:none;align-self:center`};
+  }
+  function e9BbUI(blocks){
+    const d = ED7.d, k = blocks.some(x => x.k === ED7.bb) ? ED7.bb : "", has = n => !!(d.bb[n] && (d.bb[n].img || d.bb[n].grad));
+    const chips = `<div class="e9-chips">${blocks.map(x => `<button type="button" data-e9bb="${x.k}" aria-pressed="${k === x.k}">${has(x.k) ? "● " : ""}${esc(e9Name(x.k))}</button>`).join("")}</div>`;
+    if (!k) return e9Hint("Своя картинка за одним окошком. Выбери его здесь или нажми на него в профиле.") + chips;
+    const b = d.bb[k] || {}, v = stBbVal(b), p = `bb.${k}.`;
+    let h = chips + (e9BlockEl(k) ? "" : e9Hint("Это окошко сейчас пустое, поэтому в профиле его не видно."));
+    h += b.img ? `${e9Crop("bb", stMed(b.img), "", e9BbSize(k))}${e9Row(e9Btn("bbpick", "Другая картинка", "main") + e9Btn("del:bb." + k + ".img", "Без картинки"))}
+        ${e9Range(p + "s", "Масштаб", 1, 3, .02, v.s)}${e9Range(p + "blur", "Размытие", 0, 20, 1, v.blur, "px")}`
+      : `<div class="e9-drop" data-e9drop="bb" data-e9do="bbpick">Перетащи картинку,<br>Ctrl+V или нажми</div>${e9Check(p + "grad", "Градиент", "двухцветная заливка вместо картинки", b.grad)}
+        ${b.grad ? `${e9Row(e9Color(p + "c1", stCol(b.c1) || "#2a0845", "первый") + e9Color(p + "c2", stCol(b.c2) || "#6441a5", "второй"))}${e9Range(p + "ang", "Угол", 0, 360, 5, v.ang, "°")}` : ""}`;
+    if (has(k)) h += `${e9Range(p + "br", "Яркость", 20, 150, 5, v.br, "%")}${e9Range(p + "glass", "Тёмная подложка под текстом", 0, 90, 5, v.glass, "%")}${e9Row(e9Btn("bbclr", "Убрать фон окошка", "red"))}`;
+    return h;
+  }
+  async function e9BbFile(f){
+    const k = ED7 && ED7.bb; if (!k || !f || !f.type.startsWith("image/")) return;
+    if (f.type === "image/gif" && f.size > 2.5 * 1024 * 1024){ toast("Гифка тяжелее 2,5 МБ — у друзей без VPN не откроется. Сожми её"); return; }
+    if (f.type !== "image/gif") f = await e9Shrink(f, 1920, 1.5, "фон окошка: сжатие картинки");
+    if (!ED7) return;
+    const b = ED7.d.bb[k] || {};
+    ED7.d.bb[k] = {br: 100 - csNum(b.dim, 0, 90, 20), glass: 30, blur: 0, ...b, img: URL.createObjectURL(f), x: 50, y: 50, s: 1};
+    delete ED7.d.bb[k].fk; delete ED7.d.bb[k].dim;
+    e9Redo();
+  }
+  // панель и профиль — к выбранному окошку
+  function e9BbShow(scrollPage){
+    const body = document.querySelector("#ed7 .e9-body"), box = body && body.querySelector('[data-e9more="bb"]');
+    if (box) body.scrollTop += box.getBoundingClientRect().top - body.getBoundingClientRect().top - 6;
+    const el = scrollPage && e9BlockEl(ED7.bb); if (el) scrollTo({top: Math.max(0, el.getBoundingClientRect().top + scrollY - 70), behavior: "smooth"});
+  }
+  function e9BbOpen(k){ if (!ED7) return; ED7.bb = k; ED7.more.bb = true; e9Shelf("look", "box"); e9BbShow(true); }
 
   // ---- полка 1: аватар, рамка, ник
   function e9ShelfMe(){
@@ -328,7 +401,7 @@
         ${e9Check("sty.glass", "Матовое стекло", "окошки полупрозрачные, фон просвечивает", y.glass)}
         ${e9Check("sty.bd", "Обводка цветом акцента", "тонкая рамка вокруг каждого окошка", y.bd)}
         ${e9Check("sty.dense", "Плотнее", "меньше отступов — больше влезает на экран", y.dense)}
-        ${e9More("bb", `${e9Hint("Своя картинка или градиент за одним окошком.")}<div class="e9-chips">${blocks.map(b => `<button type="button" data-stbb="${b.k}" aria-pressed="${!!(d.bb[b.k] && (d.bb[b.k].img || d.bb[b.k].grad))}">${esc(e9Name(b.k))}</button>`).join("")}</div>`, "Фон отдельного окошка")}`],
+        ${e9More("bb", e9BbUI(blocks), "Фон отдельного окошка")}`],
       ["col", "Цвета", d.pal ? "свои цвета" : y.ac ? "свой акцент" : "как в стиле", () => { const pal = d.pal;
         const src = [["Аватарки", P.avatar_full || P.avatar], ["Шапки", d.hdr && !d.hdr.v ? d.hdr.img : null], ["Фона", P.bg]].filter(a => a[1]);
         return `${e9Lbl("Главный цвет")}${e9Sw("accent", (pal && pal.ac) || y.ac)}${y.ac || pal ? e9Row(e9Btn("colreset", "Как в стиле")) : ""}
@@ -389,11 +462,18 @@
   }
 
   // ---- сама панель
+  // панель перерисовывается целиком — запоминаем, что было в фокусе (список шрифтов, ползунок), и возвращаем его
+  function e9FocusKey(a){
+    if (!a || !a.getAttributeNames) return "";
+    const at = a.getAttributeNames().filter(n => /^data-(e9|bgl|bgopen|val)/.test(n) || n === "id");
+    return at.length ? a.tagName.toLowerCase() + at.map(n => `[${n}="${CSS.escape(a.getAttribute(n))}"]`).join("") : "";
+  }
   function e9Panel(){
     if (!ED7) return;
     let el = document.getElementById("ed7");
     if (!el){ el = document.createElement("div"); el.id = "ed7"; el.setAttribute("role", "complementary"); el.setAttribute("aria-label", "Оформление профиля"); document.body.appendChild(el); e9Wire(el); }
     const old = el.querySelector(".e9-body"), scroll = old && old.dataset.shelf === ED7.shelf ? old.scrollTop : 0;
+    const focus = el.contains(document.activeElement) ? e9FocusKey(document.activeElement) : "";
     const dirty = e9Dirty(), shelf = E9_SHELVES.find(s => s[0] === ED7.shelf);
     let body;
     if (ED7.shelf === "th") body = e9ShelfThemes();
@@ -407,21 +487,22 @@
       <div class="e9-body" data-shelf="${ED7.shelf}"><h2>${shelf[1]}</h2>${body}</div>
       <div class="e9-foot"><button type="button" data-e9="undo" ${ED7.hist.length ? "" : "disabled"}>↶ Шаг назад</button><button type="button" data-e9="reset">Сбросить вид</button><button type="button" data-e9="save">Сохранить как тему</button></div>`;
     el.querySelector(".e9-body").scrollTop = scroll;
+    if (focus){ const f = el.querySelector(focus); if (f) f.focus({preventScroll: true}); }
     el.querySelectorAll("[data-e9drop]").forEach(z => z.dataset.e9drop === "media" ? e9DropMedia(z) : bindDrop(z, e9DropFn(z.dataset.e9drop)));
     if (!sheets.length) pasteTarget = e9PasteFn();
   }
-  const e9DropFn = k => ({ava: e9Ava, hdr: e9Hdr, pg: e9PageBg, media: e9Media, stk: e9StkFile})[k];
+  const e9DropFn = k => ({ava: e9Ava, hdr: e9Hdr, pg: e9PageBg, media: e9Media, stk: e9StkFile, bb: e9BbFile})[k];
   function e9DropMedia(z){
     z.addEventListener("dragover", e => { e.preventDefault(); z.classList.add("drop"); });
     z.addEventListener("dragleave", () => z.classList.remove("drop"));
     z.addEventListener("drop", e => { e.preventDefault(); z.classList.remove("drop"); const f = [...(e.dataTransfer?.files || [])].find(f => /^(video|image)\//.test(f.type)); if (f) e9Media(f); else toast("Перетащи файл видео или GIF"); });
   }
-  const e9PasteFn = () => { const k = ED7.shelf === "me" && ED7.open === "ava" ? "ava" : ED7.shelf === "look" ? {hdr: "hdr", bg: e9BgKind() === "video" ? "media" : "pg", stk: "stk"}[ED7.open] : null; return k ? e9DropFn(k) : null; };
+  const e9PasteFn = () => { const k = ED7.shelf === "me" && ED7.open === "ava" ? "ava" : ED7.shelf === "look" ? {hdr: "hdr", bg: e9BgKind() === "video" ? "media" : "pg", stk: "stk", box: ED7.bb ? "bb" : null}[ED7.open] : null; return k ? e9DropFn(k) : null; };
 
   function e9Reset(){
     const d = ED7.d;
     Object.assign(d, {theme: "base", sty: {}, pal: null, nk: {}, bgx: null, grid: null, bb: {}, stk: [], fx: "", frame: "", txt: {}, hdr: null, layout: CS_FLOORS.map(f => f[0]), hide: []});
-    ED7.auto = null; stSel = null; if (e9P().bg) Object.assign(ED7.prof, {bg: null, bg_m: null});
+    ED7.auto = null; ED7.theme = ""; stSel = null; if (e9P().bg) Object.assign(ED7.prof, {bg: null, bg_m: null});
     if (e9Needs(ED7.shelf, ED7.open)) e9NeedGrid();
     e9Redo(); toast("Вид сброшен к обычному. Передумал — «Шаг назад»");
   }
@@ -442,6 +523,10 @@
     if (path === "nk.sh" && !nk.shb) nk.shb = 14; if (path === "nk.shb" && !nk.sh) nk.sh = "#ff375f";
     if (path === "nk.o" && nk.o && !nk.sw){ nk.sw = 2; nk.s = nk.s || "#ffffff"; }
     if (/^bgx\.c[123]$/.test(path)) d.bgx.grad = true;
+    // фон окошка: первый раз включённый градиент получает цвета; «затемнение» из старых настроек заменяется яркостью
+    const m = path.match(/^bb\.([^.]+)\.(grad|br)$/), b = m && d.bb[m[1]];
+    if (b && m[2] === "grad" && b.grad){ b.c1 = b.c1 || "#2a0845"; b.c2 = b.c2 || "#6441a5"; }
+    if (b && m[2] === "br") delete b.dim;
   }
   function e9Choose(path, v){
     const d = ED7.d;
@@ -473,6 +558,8 @@
       thadd: () => csAdmin("theme", () => e9Panel()),
       fradj: () => csFrameAdjust([d.frame], () => e9Redo()),
       hdrpick: () => e9Pick("image/*", e9Hdr),
+      bbpick: () => e9Pick("image/*", e9BbFile),
+      bbclr: () => { delete d.bb[ED7.bb]; e9Redo(); },
       pgbg: () => e9PageBg(),
       pgpick: () => e9Pick("image/*", e9PageBg),
       mediapick: () => e9Pick("video/mp4,video/webm,image/gif,image/webp", e9Media),
@@ -494,8 +581,8 @@
       badd: () => blockOp(b => { b.push({k: arg, w: ["track", "cnt"].includes(arg) ? 2 : 4, z: LY_SIDE.includes(arg) || arg === "lvl" || arg === "lst" ? "s" : "m"}); }),
       save: () => e9SaveTheme(),
       gal: () => stGallery(),
-      thtry: () => { if (t){ e9ApplyLook(t.look); toast(`Примерил «${t.name}». Нравится — «Применить»`); } },
-      thset: () => { if (t){ e9ApplyLook(t.look); e9Apply(); } },
+      thtry: () => { if (t){ ED7.theme = t.id; e9ApplyLook(t.look); toast(`Примерил «${t.name}». Нравится — «Применить»`); } },
+      thset: () => { if (t){ ED7.theme = t.id; e9ApplyLook(t.look); e9Apply(); } },
       thren: () => { if (t) e9NameSheet("Переименовать тему", t.name || "", null, name => e9SaveList(e9Saved().map(x => x.id === arg ? {...x, name} : x))); },
       thdel: () => { if (t && confirm(`Удалить тему «${t.name}»?`)) e9SaveList(saved.filter(x => x.id !== arg)); },
     };
@@ -516,6 +603,7 @@
       if (a.e9shelf){ e9Shelf(a.e9shelf); return; }
       if (a.e9sec){ const was = ED7.open === a.e9sec; ED7.open = was ? "" : a.e9sec; if (e9Needs(ED7.shelf, ED7.open)) e9NeedGrid(); else e9DropAuto(); e9View(); e9Panel(); if (!was){ e9Reveal(); e9Focus(); } return; }
       if (a.e9v){ e9Choose(a.e9v, a.val); return; }
+      if (a.e9bb){ ED7.bb = a.e9bb; e9Redo(); e9BbShow(true); return; }
       if (a.e9lay){ e9Lay(a.e9lay); return; }
       if (a.e9emo){ e9AddStk({e: a.e9emo}); return; }
       if (a.bgopen){ bgSheet(); return; }
@@ -562,7 +650,7 @@
     el.addEventListener("wheel", e => {
       const f = e.target.closest("[data-e9crop]"), k = f && f.dataset.e9crop, o = f && e9CropObj(k); if (!o) return; e.preventDefault();
       o.s = +Math.max(1, Math.min(3, csNum(o.s, 1, 3, 1) - e.deltaY * .0015)).toFixed(2);
-      const z = el.querySelector(`[data-e9r="${k === "hdr" ? "hdr" : "bgx.media"}.s"]`); if (z){ z.value = o.s; z.closest(".e9-r").querySelector("em").textContent = z.value; }
+      const z = el.querySelector(`[data-e9r="${e9CropPath(k)}.s"]`); if (z){ z.value = o.s; z.closest(".e9-r").querySelector("em").textContent = z.value; }
       e9CropPaint(); e9Live();
     }, {passive: false});
   }
@@ -572,7 +660,7 @@
     if (t.closest(".pf-ava")) to = ["me", "ava"];
     else if (t.closest(".pf-id")) to = ["me", "nk"];
     else if (t.closest(".pf-head")) to = ["look", "hdr"];
-    else if (t.closest(".ly-b, .pf-box, .pf-floor, .pf-card")){ if (ED7.shelf !== "lay") to = ["look", "box"]; }
+    else if (t.closest(".ly-b, .pf-box, .pf-floor, .pf-card")){ if (ED7.shelf !== "lay"){ const b = t.closest(".ly-b[data-lyk]"); if (b){ e9BbOpen(b.dataset.lyk); return; } to = ["look", "box"]; } }
     else if (ED7.shelf !== "lay") to = ["look", "bg"];
     if (to) e9Shelf(to[0], to[1]);
   }

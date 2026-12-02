@@ -359,13 +359,13 @@
 .d7-pill.add svg{width:16px;height:16px}
 .pf-box>header h3{font-size:calc(14px * var(--ts,1))}
 .pf-fh h2{font-size:calc(24px * var(--ts,1))}
-:root[data-mode="light"] .pf-head.d7:not(.has-hb){background:linear-gradient(90deg,rgba(255,255,255,.92),rgba(255,255,255,.6) 70%,rgba(255,255,255,.8))}
-:root[data-mode="light"] .pf-head.d7:not(.has-hb) .pf-id h1{background:linear-gradient(180deg,#14161b,#4a4f5a);-webkit-background-clip:text;background-clip:text}
-:root[data-mode="light"] .pf-head.d7:not(.has-hb) .d7-k .pf-lvl,:root[data-mode="light"] .pf-head.d7:not(.has-hb) .pf-stats b{color:#14161b}
-:root[data-mode="light"] .pf-head.d7:not(.has-hb) .d7-row{border-color:rgba(0,0,0,.12)}
-:root[data-mode="light"] .pf-head.d7:not(.has-hb) .d7-pill{background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.1);color:#14161b}
-:root[data-mode="light"] .pf-head.d7.has-hb{color:#fff}
-:root[data-mode="light"] .pf-head.d7.has-hb .pf-stats b,:root[data-mode="light"] .pf-head.d7.has-hb .d7-k .pf-lvl{color:#fff}
+:root[data-mode="light"] .pf-head.d7:not(.has-hb):not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:linear-gradient(90deg,rgba(255,255,255,.92),rgba(255,255,255,.6) 70%,rgba(255,255,255,.8))}
+:root[data-mode="light"] .pf-head.d7:not(.has-hb) .pf-id h1:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:linear-gradient(180deg,#14161b,#4a4f5a);-webkit-background-clip:text;background-clip:text}
+:root[data-mode="light"] .pf-head.d7:not(.has-hb) .d7-k .pf-lvl:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-head.d7:not(.has-hb) .pf-stats b:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){color:#14161b}
+:root[data-mode="light"] .pf-head.d7:not(.has-hb) .d7-row:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){border-color:rgba(0,0,0,.12)}
+:root[data-mode="light"] .pf-head.d7:not(.has-hb) .d7-pill:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:rgba(0,0,0,.05);border-color:rgba(0,0,0,.1);color:#14161b}
+:root[data-mode="light"] .pf-head.d7.has-hb:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){color:#fff}
+:root[data-mode="light"] .pf-head.d7.has-hb .pf-stats b:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-head.d7.has-hb .d7-k .pf-lvl:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){color:#fff}
 @media (max-width:900px){
   .pf-head.d7{padding:16px 16px 18px;border-radius:14px}
   .pf-head.d7.hb-m{min-height:280px}.pf-head.d7.hb-l{min-height:360px}.pf-head.d7.hb-xl{min-height:480px}
@@ -589,9 +589,6 @@ body.cs-docked .cs-rgs{grid-template-columns:1fr}
 .cs-aud-l label{display:flex;align-items:center;gap:6px;cursor:pointer}
 /* 7.21: гиф-аватар (превью), наложение рамок */
 .pf-ava.has-frame,.cs-pv.fr,.cs-fa .pf-ava{isolation:isolate}
-.av-two{display:flex;gap:18px;justify-content:center}
-.av-two>div{display:flex;flex-direction:column;align-items:center;gap:4px}
-.av-two small{opacity:.7;font-size:12px}
 .cs-rg select{width:100%;padding:9px 10px;border-radius:10px;border:0;background:rgba(127,127,127,.18);color:inherit;font:inherit}
 .cs-rg span em{font-style:normal;opacity:.65;font-size:12px}
 .cs-rg:has(select){grid-column:1/-1}

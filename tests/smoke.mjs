@@ -162,12 +162,28 @@ async function run() {
     for (const [k, t] of [["btn", "нет единой кнопки у владельца"], ["open", "не открылся"], ["tried", "стиль не примерился"], ["cancel", "«Отмена» не вернула профиль"], ["theme", "тема не сохранилась"], ["apply", "«Применить» не сработало"]])
       if (!ed[k]) fails.push("редактор оформления: " + t);
     errs.forEach(e => fails.push("вошедший: " + e)); await ctx.close(); }
-  // 3. не владелец: пока редактор открыт только владельцу, у друзей старые кнопки
+  // 3. друг (не владелец): тот же редактор, но без загрузки своих рамок и стилей; фон раздела — своё окно, а не Steam
   { const sess = {user: {id: UID, email: "t@t.t"}, access_token: "x"};
     const {p, ctx, errs} = await page(sess, {...fixtures(1), is_nexus_admin: false}, "friend");
     await p.evaluate(() => { location.hash = "#home"; }); await p.waitForTimeout(900);
-    const old = await p.evaluate(() => !!document.querySelector(".pf-head [data-cosm]") && !!document.querySelector(".pf-head [data-lyedit]") && !document.querySelector("[data-e9open]"));
-    if (!old) fails.push("не владелец: пропали старые кнопки оформления или виден новый редактор");
+    const fr = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s), out = {};
+      window.confirm = () => true;
+      out.btn = !!q(".pf-head [data-e9open]") && !q(".pf-head [data-cosm]") && !q(".pf-head [data-lyedit]");
+      if (!out.btn) return out;
+      q(".pf-head [data-e9open]").click(); await w(700);
+      q('#ed7 [data-e9shelf="me"]').click(); await w(300); q('#ed7 [data-e9sec="frame"]').click(); await w(300);
+      out.noAdmin = !q('#ed7 [data-e9do="fradd"]');
+      q('#ed7 [data-e9shelf="look"]').click(); await w(300); q('#ed7 [data-e9sec="box"]').click(); await w(500);
+      q('#ed7 [data-e9bb="games"]').click(); await w(500);
+      q('#ed7 [data-e9t="bb.games.grad"]').click(); await w(700);
+      out.box = !!q('#aMain .ly-b[data-lyk="games"].has-bb > .bb-bg');
+      q('#ed7 [data-e9="cancel"]').click(); await w(600);
+      out.cancel = !q("#ed7") && !q("#aMain .bb-bg");
+      location.hash = "#games"; await w(800); q("#bgBtn").click(); await w(600);
+      out.secbg = !!q("#sbP") && !!q("#sbS");
+      return out; });
+    for (const [k, t] of [["btn", "нет единой кнопки оформления"], ["noAdmin", "видна загрузка своих рамок"], ["box", "фон окошка не примерился"], ["cancel", "«Отмена» не убрала фон окошка"], ["secbg", "кнопка фона раздела открыла не то окно"]])
+      if (!fr[k]) fails.push("друг: " + t);
     errs.forEach(e => fails.push("не владелец: " + e)); await ctx.close(); }
   await browser.close();
   if (fails.length) { console.error("ПРОВАЛ:\n - " + [...new Set(fails)].join("\n - ")); process.exit(1); }

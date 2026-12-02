@@ -23,6 +23,9 @@
     const bg = dk(dom, bgL), card = stHex(dom.r * bgL * 1.6 + 10, dom.g * bgL * 1.6 + 10, dom.b * bgL * 1.6 + 12);
     return {bg, card, text: "#f5f5f7", ac: stHex(ac.r, ac.g, ac.b), ac2: stHex(ac2.r, ac2.g, ac2.b)};
   }
+  // фон окошка: все числа в одном месте; у старых фонов вместо яркости лежит «затемнение»
+  const stBbVal = b => ({x: csNum(b.x, 0, 100, 50), y: csNum(b.y, 0, 100, 50), s: csNum(b.s, 1, 3, 1), blur: csNum(b.blur, 0, 20, 0),
+    br: csNum(b.br, 20, 150, 100 - csNum(b.dim, 0, 90, 0)), glass: csNum(b.glass, 0, 90, 28), ang: Math.round(csNum(b.ang, 0, 360, 135))});
   // ---- всё, что рисуется поверх профиля
   function stAfter(p, mine){
     const C = lyCos(p), pf = document.querySelector("#aMain .pf"); if (!pf) return;
@@ -40,12 +43,18 @@
       [["--nkc", nk.c], ["--nks", nk.s], ["--nksh", nk.sh]].forEach(([k, v]) => { if (stCol(v)) pf.style.setProperty(k, v); else pf.style.removeProperty(k); });
       pf.style.setProperty("--nksw", (Math.max(0, Math.min(6, +nk.sw || 0))) + "px"); pf.style.setProperty("--nkshb", (Math.max(0, Math.min(40, +nk.shb || 0))) + "px");
       pf.classList.toggle("nk-stroke", +nk.sw > 0 && !!stCol(nk.s)); pf.classList.toggle("nk-shadow", !!stCol(nk.sh) && +nk.shb > 0); pf.classList.toggle("nk-col", !!stCol(nk.c)); }
-    // фон отдельных блоков (этажей и карточек)
+    // фон отдельных блоков (этажей и карточек): свой слой под содержимым, чтобы размытие и яркость не трогали текст
     const bb = C.bb && typeof C.bb === "object" ? C.bb : {};
-    pf.querySelectorAll(".ly-b[data-lyk]").forEach(el => { const b = bb[el.dataset.lyk]; el.classList.toggle("has-bb", !!(b && (b.img || b.grad)));
-      if (!b || !(b.img || b.grad)){ el.style.removeProperty("--bbg"); return; }
-      const dim = Math.max(0, Math.min(90, +b.dim || 0)) / 100, g = b.grad ? `linear-gradient(${Math.round(+b.ang || 135)}deg,${stCol(b.c1) || "#222"},${stCol(b.c2) || "#000"})` : "";
-      el.style.setProperty("--bbg", `linear-gradient(rgba(0,0,0,${dim}),rgba(0,0,0,${dim}))${b.img ? `,url('${stMed(b.img)}') ${Math.round(+b.x || 50)}% ${Math.round(+b.y || 50)}%/cover` : ""}${g ? "," + g : ""}`); });
+    pf.querySelectorAll(".ly-b[data-lyk]").forEach(el => { const b = bb[el.dataset.lyk], on = !!(b && (b.img || b.grad));
+      el.classList.toggle("has-bb", on);
+      let box = el.querySelector(":scope>.bb-bg");
+      if (!on){ if (box) box.remove(); el.style.removeProperty("--bbglass"); return; }
+      if (!box){ box = document.createElement("span"); box.className = "bb-bg"; box.setAttribute("aria-hidden", "true"); box.appendChild(document.createElement("i")); el.prepend(box); }
+      const v = stBbVal(b), i = box.firstChild;
+      box.style.background = b.grad ? `linear-gradient(${v.ang}deg,${stCol(b.c1) || "#222222"},${stCol(b.c2) || "#000000"})` : "";
+      box.style.filter = `brightness(${v.br / 100})`;
+      i.style.cssText = b.img ? `inset:${-2 * v.blur}px;background-image:url('${stMed(b.img)}');background-position:${v.x}% ${v.y}%;transform:scale(${v.s});transform-origin:${v.x}% ${v.y}%;${v.blur ? `filter:blur(${v.blur}px)` : ""}` : "";
+      el.style.setProperty("--bbglass", v.glass / 100); });
     // стикеры: привязаны к блоку или к шапке, координаты — в процентах блока, поэтому на телефоне встают туда же
     const ed = lyEditing(mine) && (!LY_ED.ed7 || LY_ED.ed7 === "look");
     pf.querySelectorAll(".stk").forEach(s => s.remove());
@@ -255,5 +264,5 @@
       if (sv.length) stGallery(d.sttake); else if (Object.keys(look).length) stApplyLook(look, p.nick); else toast(`${p.nick} пока ничего не оформлял`); return; }
     if (d.stgal){ stGallery(); return; }
     if (!LY_ED) return;
-    if (d.stbb) stBbSheet(d.stbb); else if (d.stadd) stAddSheet(); else if (d.stpal) stPalSheet(); else if (d.stnk) stNkSheet(); else if (d.stsnd) stSndSheet(); else if (d.stsave) stSaveAs();
+    if (d.stbb){ if (typeof ED7 !== "undefined" && ED7) e9BbOpen(d.stbb); else stBbSheet(d.stbb); } else if (d.stadd) stAddSheet(); else if (d.stpal) stPalSheet(); else if (d.stnk) stNkSheet(); else if (d.stsnd) stSndSheet(); else if (d.stsave) stSaveAs();
   }, true);

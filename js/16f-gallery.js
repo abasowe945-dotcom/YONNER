@@ -29,11 +29,7 @@
     if (typeof ED7 !== "undefined" && ED7) return e9FromSteam(r); // открыт редактор — только примеряем
     const c = {...((MEP && MEP.cosm) || {})}, lib = bgLib(), v = r.media === "video" || undefined;
     const keep = (k, o, key) => { lib[k] = [o, ...lib[k].filter(x => x[key] !== o[key])].slice(0, 60); };
-    if (r.target === "avatar"){
-      const cfg = {...((MEP && MEP.ava_cfg) || {}), gif: r.path, gp: {x: 50, y: 50, s: 1}}, patch = {ava_cfg: cfg};
-      if (!MEP || !MEP.avatar) patch.avatar = r.path; // без своей аватарки гифка не показалась бы
-      return saveProf(patch);
-    }
+    if (r.target === "avatar") return saveProf(await avaFromAnim(r.path, MEP)); // фото для телефона — первый кадр
     if (r.target === "frame"){ if (!r.cosmetic_id) throw new Error("рамка не создалась"); await loadCosm(true); c.frame = r.cosmetic_id; }
     else if (r.target === "header"){ const h = c.hdr || {}; c.hdr = {img: r.path, v, pst: r.poster_path || undefined, h: h.h || "l", dim: 25, x: 50, y: 50, blur: 0}; keep("bg", {id: r.path, v, pst: r.poster_path || undefined, t: r.title}, "id"); }
     else if (r.target === "bg"){ c.bgx = {...(c.bgx && typeof c.bgx === "object" ? c.bgx : {}), media: {id: r.path, v, pst: r.poster_path || undefined}}; keep("bg", {id: r.path, v, pst: r.poster_path || undefined, t: r.title}, "id"); }

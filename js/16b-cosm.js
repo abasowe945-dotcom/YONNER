@@ -130,11 +130,14 @@
     if (y.dense) cls += " cs-dense";
     if (y.glass) cls += " cs-glass";
     return {cls, style: st}; }
+  // стили с тёмными карточками: в светлой теме сайта им нельзя перекрашивать текст и кнопки
+  const CS_DARK = ["chrome", "neon", "vhs", "blood", "gold", "goth", "horror", "steel", "tavern", "fantasy", "cyber", "steam", "zoomer", "valve", "geek"];
+  const csDk = id => CS_DARK.includes(id) ? " v6t-dk" : "";
   function csPfAttrs(p){ if (!COSM && !COSM_OFF) loadCosm(); const o = csOf(p), t = o.theme, y = csStyAttrs(p);
     if (!t || t.id === "base") return {cls: y.cls, style: y.style};
-    if (t.db){ const d = t.db.data || {}; return {cls: " v6t v6t-db" + (d.style ? " v6t-" + esc(d.style) : "") + y.cls, style: `${d.ac ? `--ac:${esc(d.ac)};--tac:${esc(d.ac)};` : ""}${t.db.img ? `--tbg:url('${publicUrl(t.db.img)}');` : ""}` + y.style}; }
+    if (t.db){ const d = t.db.data || {}; return {cls: " v6t v6t-db" + (d.style ? " v6t-" + esc(d.style) + csDk(d.style) : "") + y.cls, style: `${d.ac ? `--ac:${esc(d.ac)};--tac:${esc(d.ac)};` : ""}${t.db.img ? `--tbg:url('${publicUrl(t.db.img)}');` : ""}` + y.style}; }
     if (t.font) csFontLoad([t.font]);
-    return {cls: " v6t v6t-" + t.id + (t.lite ? " v6t-lite" : "") + y.cls, style: y.style}; }
+    return {cls: " v6t v6t-" + t.id + (t.lite ? " v6t-lite" : "") + csDk(t.id) + y.cls, style: y.style}; }
   // 7.19: масштаб и сдвиг рамки подгоняет админ при загрузке (data.s — % от аватарки, x/y — сдвиг в %)
   // 7.21: режим наложения и прозрачность — для рамок-эффектов поверх аватарки (VHS, шум, свечение)
   const CS_BLEND = [["normal", "Обычное"], ["screen", "Свечение (screen)"], ["overlay", "Контраст (overlay)"], ["soft-light", "Мягкий свет"], ["hard-light", "Жёсткий свет"], ["multiply", "Затемнение (multiply)"], ["lighten", "Только светлое"], ["color-dodge", "Пересвет"], ["difference", "Разница"]];

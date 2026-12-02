@@ -473,6 +473,14 @@ body[data-theme="cal"] .seg{--seg-bg:var(--c-cell-out);--seg-fg:var(--c-fg);--se
 .av-cols{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .av-cols button{width:32px;height:32px;border-radius:50%;border:0;cursor:pointer;outline:3px solid transparent;outline-offset:2px}
 .av-cols button[aria-pressed="true"]{outline-color:#fff}
+.av-note{margin:-8px 0 8px;text-align:center;font-size:12px;opacity:.7}
+.av-hist{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.av-h{position:relative;display:block;width:64px;height:64px}
+.av-h>button:first-child{position:relative;width:100%;height:100%;padding:0;border:0;border-radius:14px;overflow:hidden;cursor:pointer;outline:3px solid transparent;outline-offset:2px}
+.av-h>button:first-child[aria-pressed="true"]{outline-color:#0a84ff}
+.av-h img{width:100%;height:100%;object-fit:cover;display:block}
+.av-h i{position:absolute;left:4px;bottom:4px;padding:1px 5px;border-radius:6px;background:rgba(0,0,0,.7);color:#fff;font:600 10px/1.4 system-ui,sans-serif}
+.av-hx{position:absolute;top:-7px;right:-7px;width:22px;height:22px;border:0;border-radius:50%;padding:0;background:#3a3a3c;color:#fff;font-size:15px;line-height:22px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.4)}
 .av-lb{margin-top:14px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;opacity:.6}
 .fr-ava.big{width:84px;height:84px;font-size:36px}
 .fr-pct{flex:none;font:700 14px/1 var(--ios);padding:6px 10px;border-radius:999px;background:var(--c-cell-out);color:var(--c-fg);font-variant-numeric:tabular-nums}
@@ -688,6 +696,8 @@ body[data-theme="cal"] .gh-logo:hover b{color:var(--c-ring)}
 .k-hcol{min-width:0}
 .drop{outline:2px dashed #0a84ff!important;outline-offset:3px}
 .sb-prev{cursor:pointer}
+.sb-prev.sb-crop{margin-left:auto;margin-right:auto;cursor:grab;touch-action:none;user-select:none}
+.sb-crop:active{cursor:grabbing}
 .nd-row{display:flex;gap:8px;align-items:center}
 .nd-row input[type=date]{flex:1;min-width:0}
 .nd-row input[type=date]:disabled{opacity:.35}
@@ -3497,30 +3507,30 @@ html:has(body.view-open),body.view-open{overflow:hidden}
 @media (max-width:560px){.pfb-wrap{grid-template-columns:minmax(0,1fr) 92px}.pfb-ctl{grid-template-columns:1fr}.pfb-fr.ph{border-radius:12px}}
 /* светлый режим на главной и в профилях */
 :root[data-mode="light"] body[data-route="home"],:root[data-mode="light"] body[data-route="user"]{--c-bg:#eef0f4;--c-top:rgba(238,240,244,.86);--c-fg:#14161b;--c-dim:#5f6672;--c-cell:#fff;--c-cell-out:#f1f3f6;--c-line:#e1e4ea;--c-ring:#0a84ff;--c-shadow:0 1px 2px rgba(0,0,0,.05);--hs-fade:rgba(255,255,255,.96);background:#eef0f4!important;color:#14161b}
-:root[data-mode="light"] .pf{--pane:rgba(255,255,255,.9);--pane-line:rgba(15,20,30,.08)}
+:root[data-mode="light"] .pf:not(.v6t-dk){--pane:rgba(255,255,255,.9);--pane-line:rgba(15,20,30,.08)}
 :root[data-mode="light"] .sec-bg.pf-sb::after{background:linear-gradient(180deg,rgba(238,240,244,var(--sb-dim)) 0,rgba(238,240,244,calc(var(--sb-dim) + .2)) 55%,#eef0f4 100%)}
-:root[data-mode="light"] .pf-head{background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(255,255,255,.95));box-shadow:0 20px 50px rgba(20,30,60,.1)}
-:root[data-mode="light"] .pf-id h1,:root[data-mode="light"] .pf-lvl,:root[data-mode="light"] .pf-stats b,:root[data-mode="light"] .pf-pid b,:root[data-mode="light"] .pf-tr .lv,:root[data-mode="light"] .pf-fd .t b,:root[data-mode="light"] .pf-nw-add{color:#14161b}
-:root[data-mode="light"] .pf-lvl b{background:radial-gradient(closest-side,#fff 78%,transparent 80% 100%),conic-gradient(var(--ac) calc(var(--p) * 1%),rgba(0,0,0,.1) 0)}
-:root[data-mode="light"] .pf-stats span{background:#f7f8fa}
-:root[data-mode="light"] .pf-btn{background:rgba(15,20,30,.05);border-color:rgba(15,20,30,.1);color:#14161b}
-:root[data-mode="light"] .pf-btn:hover{background:rgba(15,20,30,.1)}
-:root[data-mode="light"] .pf-pid{background:rgba(15,20,30,.04);border-color:rgba(15,20,30,.12)}
-:root[data-mode="light"] .pf-box h3,:root[data-mode="light"] .pf-card h3{color:#262a33}
-:root[data-mode="light"] .pf-mini{background:rgba(15,20,30,.05);color:#5f6672}
-:root[data-mode="light"] .pf-mini:hover{background:rgba(15,20,30,.1);color:#14161b}
-:root[data-mode="light"] .pf-empty{border-color:rgba(15,20,30,.14)}
-:root[data-mode="light"] .pf-tr:hover,:root[data-mode="light"] .pf-fd:hover{background:rgba(15,20,30,.05)}
-:root[data-mode="light"] .pf-tr.me{background:rgba(10,132,255,.08)}
-:root[data-mode="light"] .pf-tr .bar{background:rgba(15,20,30,.08)}
-:root[data-mode="light"] .pf-fd{color:#3a3f48}
-:root[data-mode="light"] .pf-fd .t .vb,:root[data-mode="light"] .pf-fd .t small{color:#6b717c}
-:root[data-mode="light"] .pf-cmp .r{color:#3a3f48}
-:root[data-mode="light"] .pf-c .poster .ph{background:linear-gradient(160deg,#e6e9ef,#d3d8e0);color:#5f6672}
-:root[data-mode="light"] .pf-pile .pf-c .ti,:root[data-mode="light"] .pf-pile .pf-c small{text-shadow:none}
-:root[data-mode="light"] .pf-av i{border-color:#fff}
-:root[data-mode="light"] .pf-on{color:#5f6672}
-:root[data-mode="light"] .pf-fh-b.upd{color:var(--fc)}
+:root[data-mode="light"] .pf-head:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:linear-gradient(180deg,rgba(255,255,255,.88),rgba(255,255,255,.95));box-shadow:0 20px 50px rgba(20,30,60,.1)}
+:root[data-mode="light"] .pf-id h1:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-lvl:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-stats b:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-pid b:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-tr .lv:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-fd .t b:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-nw-add:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){color:#14161b}
+:root[data-mode="light"] .pf-lvl b:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:radial-gradient(closest-side,#fff 78%,transparent 80% 100%),conic-gradient(var(--ac) calc(var(--p) * 1%),rgba(0,0,0,.1) 0)}
+:root[data-mode="light"] .pf-stats span:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:#f7f8fa}
+:root[data-mode="light"] .pf-btn:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:rgba(15,20,30,.05);border-color:rgba(15,20,30,.1);color:#14161b}
+:root[data-mode="light"] .pf-btn:hover:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:rgba(15,20,30,.1)}
+:root[data-mode="light"] .pf-pid:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:rgba(15,20,30,.04);border-color:rgba(15,20,30,.12)}
+:root[data-mode="light"] .pf-box h3:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-card h3:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){color:#262a33}
+:root[data-mode="light"] .pf-mini:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:rgba(15,20,30,.05);color:#5f6672}
+:root[data-mode="light"] .pf-mini:hover:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:rgba(15,20,30,.1);color:#14161b}
+:root[data-mode="light"] .pf-empty:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){border-color:rgba(15,20,30,.14)}
+:root[data-mode="light"] .pf-tr:hover:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-fd:hover:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:rgba(15,20,30,.05)}
+:root[data-mode="light"] .pf-tr.me:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:rgba(10,132,255,.08)}
+:root[data-mode="light"] .pf-tr .bar:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:rgba(15,20,30,.08)}
+:root[data-mode="light"] .pf-fd:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){color:#3a3f48}
+:root[data-mode="light"] .pf-fd .t .vb:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-fd .t small:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){color:#6b717c}
+:root[data-mode="light"] .pf-cmp .r:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){color:#3a3f48}
+:root[data-mode="light"] .pf-c .poster .ph:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){background:linear-gradient(160deg,#e6e9ef,#d3d8e0);color:#5f6672}
+:root[data-mode="light"] .pf-pile .pf-c .ti:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *),:root[data-mode="light"] .pf-pile .pf-c small:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){text-shadow:none}
+:root[data-mode="light"] .pf-av i:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){border-color:#fff}
+:root[data-mode="light"] .pf-on:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){color:#5f6672}
+:root[data-mode="light"] .pf-fh-b.upd:not(.v6t-dk :is(.pf-head,.pf-box,.pf-card),.v6t-dk :is(.pf-head,.pf-box,.pf-card) *,.v6t-valve *,.ly-b.has-bb *){color:var(--fc)}
 @media (max-width:760px){
   .pf-pile .pf-c{margin-left:-52px}
   .pf-pile .pf-c:hover ~ .pf-c{transform:translateX(54px) rotate(var(--r))}

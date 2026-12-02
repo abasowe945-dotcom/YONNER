@@ -305,7 +305,7 @@
       <div class="sb-grid">${Object.entries(SEC_NAMES).map(([k, l]) => { const c = SECBG && SECBG[k]; return `<button data-secbg="${k}" class="${c && c.img ? "on" : ""}" style="${c && c.img ? `background-image:linear-gradient(rgba(0,0,0,.15),rgba(0,0,0,.55)),url('${publicUrl(c.img)}')` : ""}">${l}</button>`; }).join("")}</div>
       <div class="acts" style="margin-top:14px"><button class="ib" id="bgsNo">Готово</button></div>`);
     s.el.querySelector("#bgsNo").onclick = () => s.close();
-    s.el.querySelectorAll("[data-secbg]").forEach(b => { b.addEventListener("click", () => s.close()); bindDrop(b, f => { s.close(); bgSheet(b.dataset.secbg, f); }); });
+    s.el.querySelectorAll("[data-secbg]").forEach(b => { b.addEventListener("click", () => s.close()); bindDrop(b, f => { s.close(); secBgSheet(b.dataset.secbg, f); }); });
   }
   function importPick(){
     const inp = document.createElement("input"); inp.type = "file"; inp.accept = ".zip,.json,application/zip,application/json";

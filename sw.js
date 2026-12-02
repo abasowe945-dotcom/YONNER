@@ -5,8 +5,9 @@
 // вход, запись и realtime — только сеть. При выходе из аккаунта кэш данных стирается.
 // АВАРИЙНЫЙ ВЫКЛЮЧАТЕЛЬ: поставь KILL = true и закоммить — service worker удалится у всех при следующем заходе.
 const KILL = false;
-const VERSION = "7.41";
+const VERSION = "7.42";
 const SITE = "nexus-site", LIBS = "nexus-libs", DATA = "nexus-data";
+const MEDIA = "nexus-media"; // тяжёлые аватарки, скачанные кусками (js/09-friends-auth.js) — переживают обновление сайта
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil((async () => {
@@ -16,7 +17,7 @@ self.addEventListener("activate", e => e.waitUntil((async () => {
     for (const c of await self.clients.matchAll({type: "window"})) c.navigate(c.url);
     return;
   }
-  for (const k of await caches.keys()) if (![SITE, LIBS, DATA].includes(k)) await caches.delete(k);
+  for (const k of await caches.keys()) if (![SITE, LIBS, DATA, MEDIA].includes(k)) await caches.delete(k);
   // старые версии скриптов и стилей (?v=…) больше не нужны
   try { const c = await caches.open(SITE); for (const r of await c.keys()){ const v = new URL(r.url).searchParams.get("v"); if (v && v !== VERSION && /\/(js|css)\//.test(r.url)) await c.delete(r); } } catch(_){ /* ожидаемо: кэш недоступен */ }
   await self.clients.claim();

@@ -23,8 +23,65 @@
   // 7.21: гиф-аватарка — только на компе (мышь + нет «экономии движения») и только в крупных местах; на телефоне всегда обычное фото
   const AVA_PC = (() => { try { return matchMedia("(hover: hover) and (pointer: fine)").matches && !matchMedia("(prefers-reduced-motion: reduce)").matches; } catch(e){ return false; /* ожидаемо: старый браузер без matchMedia */ } })();
   const avaGif = (p, size) => AVA_PC && p && p.avatar && p.ava_cfg && p.ava_cfg.gif && (size === "big" || size === "md") ? p.ava_cfg.gif : null;
+
+  // 7.42: функция Яндекса не отдаёт ответ больше ~3,5 МБ, поэтому тяжёлые картинки через прокси качаем кусками и склеиваем
+  const BIG_STEP = 1800000, BIG_URL = new Map(), BIG_JOB = new Map(), BIG_KEY = "nexus_big", BIG_BOX = "nexus-media";
+  const AVA_BLANK = "data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7";
+  let bigSet = null;
+  const bigKnown = () => { if (!bigSet){ try { bigSet = new Set(JSON.parse(lsGet(BIG_KEY) || "[]")); } catch(_){ bigSet = new Set(); /* ожидаемо: испорченная запись в localStorage */ } } return bigSet; };
+  // весь файл одним блобом: из своего кэша или из сети по кускам
+  async function bigBlob(path){
+    if (/^blob:/.test(path)) return (await fetch(path)).blob();
+    const url = `${SB_BASE}/storage/v1/object/public/media/${String(path).split("/").map(encodeURIComponent).join("/")}`;
+    let box = null;
+    try { box = await caches.open(BIG_BOX); const hit = await box.match(url); if (hit) return await hit.blob(); } catch(_){ /* ожидаемо: кэш недоступен */ }
+    const parts = []; let from = 0, total = 0, type = "", whole = null;
+    if (!pxOn()){ // напрямую ограничения на размер нет — берём файл одним запросом
+      const r = await fetch(url); if (!r.ok) throw new Error("файл: ответ " + r.status); whole = await r.blob();
+    } else do {
+      const r = await pxFetch(url, {headers: {Range: `bytes=${from}-${from + BIG_STEP - 1}`}, cache: "no-store"});
+      if (r.status === 200){ whole = await r.blob(); break; } // отдали всё сразу
+      const m = r.status === 206 && /\/(\d+)\s*$/.exec(r.headers.get("content-range") || "");
+      if (!m) throw new Error("кусок файла: ответ " + r.status);
+      const part = await r.blob(); if (!part.size) throw new Error("кусок файла пустой");
+      total = +m[1]; if (total > 20 * 1024 * 1024) throw new Error("файл больше 20 МБ");
+      type = type || part.type; parts.push(part); from += part.size;
+    } while (from < total);
+    const blob = whole || new Blob(parts, {type});
+    if (box) box.put(url, new Response(blob, {headers: {"content-type": blob.type}})).catch(() => {}); // ожидаемо: кончилось место
+    return blob;
+  }
+  // то же, но ссылкой для <img>; готовую подставляет во все картинки, которые её ждут
+  function bigLoad(path){
+    if (!BIG_JOB.has(path)) BIG_JOB.set(path, bigBlob(path).then(blob => {
+      const u = URL.createObjectURL(blob); BIG_URL.set(path, u);
+      if (blob.size > 2500000 && !bigKnown().has(path)){ bigKnown().add(path); lsSet(BIG_KEY, JSON.stringify([...bigKnown()].slice(-40))); }
+      document.querySelectorAll("img[data-big]").forEach(i => { if (i.dataset.big === path){ i.src = u; i.style.cssText = i.dataset.css || ""; delete i.dataset.failed; } });
+      return u;
+    }).catch(e => { logErr("большая картинка кусками", e); throw e; }));
+    return BIG_JOB.get(path);
+  }
+  // что поставить в src прямо сейчас; "" — файл заведомо тяжёлый и ещё качается
+  function bigSrc(path){
+    if (BIG_URL.has(path)) return BIG_URL.get(path);
+    if (pxOn() && bigKnown().has(path)){ bigLoad(path).catch(() => { /* ожидаемо: уже записано в журнал */ }); return ""; }
+    return publicUrl(path);
+  }
+  // <img> аватарки: main — что хотим показать, still — первый кадр на случай, если main ещё не скачался
+  function avaImg(main, still, css = "", stillCss = "", extra = ""){
+    const src = bigSrc(main), alt = still && still !== main ? publicUrl(still) : "";
+    return `<img alt="" src="${src || alt || AVA_BLANK}" style="${src ? css : alt ? stillCss : ""}" data-big="${esc(main)}" data-css="${esc(css)}" data-still="${esc(alt)}" data-scss="${esc(stillCss)}" ${extra} onerror="avaFail(this)">`;
+  }
+  // картинка не открылась: скорее всего тяжёлая для прокси — показываем первый кадр и качаем кусками
+  function avaFail(i){
+    const path = i.dataset.big;
+    if (!path || i.dataset.failed || i.getAttribute("src") !== publicUrl(path)){ i.remove(); return; }
+    i.dataset.failed = "1";
+    i.src = i.dataset.still || AVA_BLANK; i.style.cssText = i.dataset.still ? i.dataset.scss || "" : "";
+    bigLoad(path).catch(() => { if (!i.dataset.still) i.remove(); });
+  }
   const avaHTML = (p, size) => { p = p || {}; size = size === true ? "big" : (size || "");
-    const gif = avaGif(p, size), inner = p.avatar ? `<img alt="" src="${publicUrl(gif || p.avatar)}"${gif && p.ava_cfg.gp ? ` style="${posStyle(p.ava_cfg.gp)}"` : ""} loading="lazy" onerror="this.remove()">` : p.ava_animal && ANIMALS[p.ava_animal] ? animalSVG(p.ava_animal) : esc((p.nick || "?").slice(0, 1).toUpperCase());
+    const gif = avaGif(p, size), inner = p.avatar ? avaImg(gif || p.avatar, p.avatar, gif && p.ava_cfg.gp ? posStyle(p.ava_cfg.gp) : "", "", `loading="lazy"`) : p.ava_animal && ANIMALS[p.ava_animal] ? animalSVG(p.ava_animal) : esc((p.nick || "?").slice(0, 1).toUpperCase());
     return `<span class="fr-ava${size ? " " + size : ""}" style="background:${avaBg(p)}" title="${esc(p.nick || "")}">${inner}</span>`; };
   // 6.1: большой аватар в профиле — своя форма и свой кадр; везде ещё остаётся маленький квадрат
   const avaShape = p => { const c = p && p.ava_cfg; return c && ["square", "round", "circle", "portrait", "free"].includes(c.shape) ? c.shape : "square"; };
@@ -35,7 +92,8 @@
   const avaBigHTML = p => { p = p || {}; const c = p.ava_cfg, sh = avaShape(p); if (!c) return avaHTML(p, "big");
     const src = p.avatar ? (p.avatar_full || p.avatar) : null;
     if (!src) return avaHTML(p, "big").replace('class="fr-ava big"', `class="fr-ava big v6-shape-${sh}"`);
-    return `<span class="fr-ava big v6-shape-${sh}" style="background:${avaBg(p)}" title="${esc(p.nick || "")}"><img alt="" src="${publicUrl(avaGif(p, "big") || src)}" style="${avaGif(p, "big") ? posStyle(c.gp) : p.avatar_full && c.big ? posStyle(c.big) : ""}" onerror="this.remove()"></span>`; };
+    const gif = avaGif(p, "big"), crop = p.avatar_full && c.big ? posStyle(c.big) : "";
+    return `<span class="fr-ava big v6-shape-${sh}" style="background:${avaBg(p)}" title="${esc(p.nick || "")}">${avaImg(gif || src, src, gif ? posStyle(c.gp) : crop, crop)}</span>`; };
   // 7.27: статус профиля (cosm.st) — для строк в «Активности», в ленте и в списке друзей
   const stOf = p => { const s = p && p.cosm && p.cosm.st; return s && (!s.until || s.until > Date.now()) && (s.t || s.m) ? s : null; };
   const stLine = p => { const s = stOf(p); return s ? `<span class="st-ln">${s.t ? `${s.e ? esc(s.e) + " " : ""}${esc(s.t)}` : ""}${s.t && s.m ? " · " : ""}${s.m ? `🎧 ${esc(s.m)}` : ""}</span>` : ""; };
@@ -43,41 +101,98 @@
   const myProf = () => ({user_id: ME ? ME.id : "", nick: NICK, ...(MEP || {})});
   const profOf = uid => uid === (ME && ME.id) ? myProf() : (FR && FR.profiles.find(x => x.user_id === uid)) || {user_id: uid, nick: "?"};
   const avaStack = (uids, max = 5) => `<span class="ava-stack">${uids.slice(0, max).map(u => avaHTML(profOf(u), "sm")).join("")}${uids.length > max ? `<span class="more">+${uids.length - max}</span>` : ""}</span>`;
+  // 7.42: аватарка одна. Гифка играет на компе, а на телефоне и в мелких местах показывается её первый кадр.
+  async function avaIsAnim(f){
+    if (/gif|apng/.test(f.type)) return true;
+    if (!/webp|png/.test(f.type)) return false;
+    return new TextDecoder("latin1").decode(await f.slice(0, 65536).arrayBuffer()).includes(f.type.includes("webp") ? "ANIM" : "acTL");
+  }
+  async function firstFrame(blob){
+    const bm = await createImageBitmap(blob), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height;
+    c.getContext("2d").drawImage(bm, 0, 0); bm.close();
+    return new Promise(ok => c.toBlob(ok, "image/png"));
+  }
+  const avaPos = p => ({x: 50, y: 50, s: 1, ...(p || {})});
+  // анимированный файл, который уже лежит в базе (например, из Steam) → полный набор полей профиля
+  async function avaFromAnim(path, P, put = (b, o) => assets.upload(b, o)){
+    const still = await firstFrame(await bigBlob(path)), c0 = (P && P.ava_cfg) || {};
+    const cfg = {...c0, gif: path, gp: avaPos(), big: avaPos(), sm: avaPos(), one: 1};
+    return {avatar: await squareUpload(still, cfg.sm, put), avatar_full: await fullUpload(still, put), ava_cfg: cfg};
+  }
+  // ---- прошлые аватарки (profiles.cosm.avah), чтобы не загружать заново
+  const AVA_HIST_MAX = 12;
+  const avaKey = e => e.g || e.f || e.a;
+  // то, что сейчас стоит в профиле, в виде записей истории
+  function avaEntries(P){
+    if (!P || !P.avatar) return [];
+    const c = P.ava_cfg || {}, still = {a: P.avatar, f: P.avatar_full || null, big: c.big || null, sm: c.sm || null};
+    if (!c.gif) return [still];
+    if (c.one) return [{...still, g: c.gif, big: c.gp || c.big || null}];
+    // старая пара «фото + гифка» — это две разные аватарки
+    return [{a: null, f: null, g: c.gif, big: c.gp || null, sm: null}, ...(P.avatar === c.gif ? [] : [still])];
+  }
+  const avaHist = P => { const h = P && P.cosm && P.cosm.avah; return Array.isArray(h) ? h.filter(e => e && avaKey(e)) : []; };
+  const avaHistMerge = (...lists) => { const seen = new Set(); return lists.flat().filter(e => { const k = avaKey(e); if (!k || seen.has(k) || String(k).startsWith("blob:")) return false; seen.add(k); return true; }).slice(0, AVA_HIST_MAX); };
+  // saveProf: меняется аватарка — запоминаем и новую, и прежнюю
+  function avaKeep(patch){
+    if (!["avatar", "avatar_full", "ava_cfg"].some(k => k in patch)) return patch;
+    const next = {...(MEP || {}), ...patch};
+    if (["avatar", "avatar_full"].every(k => (next[k] || null) === ((MEP || {})[k] || null)) && ((next.ava_cfg || {}).gif || null) === (((MEP || {}).ava_cfg || {}).gif || null)) return patch;
+    const cosm = patch.cosm || (MEP && MEP.cosm) || {}, list = avaHistMerge(avaEntries(next), avaEntries(MEP), avaHist({cosm}));
+    return list.length ? {...patch, cosm: {...cosm, avah: list}} : patch;
+  }
+
   // draft = {prof, done(st), file} — из редактора оформления: ничего не уходит в базу, файлы остаются blob-ссылками
   function avaSheet(first, draft){
     return new Promise(res => {
-      const M = draft ? {...(MEP || {}), ...draft.prof} : MEP, me = () => ({...myProf(), ...(draft ? draft.prof : {})});
+      const M = draft ? {...(MEP || {}), ...draft.prof} : (MEP || {}), me = () => ({...myProf(), ...(draft ? draft.prof : {})});
       const put = draft ? async b => ({id: URL.createObjectURL(b)}) : (b, o) => assets.upload(b, o);
-      let st = {avatar: (M && M.avatar) || null, ava_animal: (M && M.ava_animal) || null, ava_color: (M && M.ava_color) || AVA_COLORS[Math.floor(Math.random() * AVA_COLORS.length)]}, file = null;
-      // 6.1: форма в профиле и два кадра — большой для профиля, маленький квадрат для остального сайта
-      const c0 = (M && M.ava_cfg) || {}; let gifFile = null, gifUrl = null, gifRm = false, cfg = {shape: c0.shape || "square", box: avaBox(c0), ...(c0.gif ? {gif: c0.gif} : {}), gp: {x: 50, y: 50, s: 1, ...(c0.gp || {})}, big: {x: 50, y: 50, s: 1, ...(c0.big || {})}, sm: {x: 50, y: 50, s: 1, ...(c0.sm || {})}}, smMoved = false, fileUrl = null;
-      const fullSrc = () => file ? fileUrl : M && M.avatar_full && st.avatar ? publicUrl(M.avatar_full) : st.avatar ? publicUrl(st.avatar) : null;
-      const prevP = () => ({...me(), ...st, avatar: file ? null : st.avatar});
-      const s = openSheet(`<h3>${first ? "Выбери аватарку" : "Аватар"}</h3><p class="sub">Видна друзьям в ленте, в профиле, у релизов и в совместной рулетке. Фото можно перетащить сюда или вставить через Ctrl+V.</p>
-        <p class="sub">Можно поставить два файла: <b>фото</b> — для телефона и мелких мест, и <b>GIF</b> — он играет на компе в профиле и в крупных аватарках. Если загрузить только GIF, для телефона возьмётся его первый кадр.</p>
-        <div class="av-prev" id="avPrev"></div><div id="v6Ava"></div>
-        <div class="acts"><label class="ib" for="avF">Загрузить фото</label><input type="file" id="avF" accept="image/*" hidden><button class="ib" id="avRm" ${st.avatar ? "" : "hidden"}>Убрать фото</button></div>
-        <div class="acts"><label class="ib" for="avG">GIF для компа</label><input type="file" id="avG" accept="image/gif,image/webp,image/apng" hidden><button class="ib" id="avGRm" hidden>Убрать GIF</button></div>
+      let color = M.ava_color || AVA_COLORS[Math.floor(Math.random() * AVA_COLORS.length)], animal = M.ava_animal || null;
+      const c0 = M.ava_cfg || {};
+      let cfg = {shape: c0.shape || "square", box: avaBox(c0), big: avaPos(c0.gif ? c0.gp : c0.big), sm: avaPos(c0.sm)};
+      // выбрано: новый файл (file) или уже загруженная аватарка (cur = {a: квадрат, f: большое фото, g: гифка})
+      let cur = M.avatar ? {a: M.avatar, f: M.avatar_full || null, g: c0.gif || null} : null;
+      // redo — фото надо заново сделать из первого кадра гифки (старая пара «фото + гифка»)
+      let redo = !!(cur && cur.g && !c0.one), still = null, smMoved = false;
+      let file = null, fileUrl = null, anim = false;
+      const s = openSheet(`<h3>${first ? "Выбери аватарку" : "Аватар"}</h3><p class="sub">Видна друзьям в ленте, в профиле, у релизов и в совместной рулетке. Перетащи фото или GIF сюда, вставь через Ctrl+V или выбери файл. GIF на компе двигается, а на телефоне и в мелких местах показывается его первый кадр.</p>
+        <div class="av-prev" id="avPrev"></div><p class="av-note" id="avNote" hidden></p>
+        <div class="acts"><label class="ib" for="avF">Загрузить фото или GIF</label><input type="file" id="avF" accept="image/*" hidden><button class="ib" id="avRm" hidden>Убрать аватарку</button></div>
+        <div id="avHw" hidden><div class="av-lb">Прошлые аватарки</div><div class="av-hist" id="avH"></div></div>
+        <div id="v6Ava"></div>
         <div class="av-lb">Или зверь</div><div class="av-grid" id="avA"></div>
         <div class="av-lb">Цвет фона</div><div class="av-cols" id="avC">${AVA_COLORS.map(c => `<button style="background:${c}" data-c="${c}" aria-label="Цвет"></button>`).join("")}</div>
         <div class="acts" style="margin-top:18px"><button class="ib blue" id="avOk">${draft ? "Примерить" : first ? "Готово" : "Сохранить"}</button><button class="ib" id="avNo">${first ? "Пропустить" : "Отмена"}</button></div>`, {onClose: () => res(null)});
       const q = sel => s.el.querySelector(sel);
-      const gifSrc = () => gifFile ? gifUrl : cfg.gif && !gifRm ? publicUrl(cfg.gif) : null;
+      const animated = () => file ? anim : !!(cur && cur.g);
+      // что показывать крупно (гифка двигается) и из чего вырезать маленький квадрат (неподвижное)
+      const mainPath = () => cur ? cur.g || cur.f || cur.a : null;
+      const stillUrl = () => file ? (anim ? still && still.url : fileUrl) : !cur ? null : cur.g && redo ? still && still.url : cur.f ? publicUrl(cur.f) : cur.a ? publicUrl(cur.a) : null;
+      const img = (css, id) => file ? `<img alt="" src="${fileUrl}" style="${css}" draggable="false">` : avaImg(mainPath(), cur.a, css, css, `draggable="false"`);
+      const loadStill = () => {
+        const key = file || (cur && cur.g); still = null; if (!key || (file && !anim)) return;
+        (async () => firstFrame(file || await bigBlob(cur.g)))().then(blob => { if ((file || (cur && cur.g)) !== key) return; still = {blob, url: URL.createObjectURL(blob)}; draw(); })
+          .catch(err => { logErr("первый кадр аватарки", err); });
+      };
       const draw = () => {
-        const gs = gifSrc(), still = file ? `<span class="fr-ava" style="background:${st.ava_color}"><img alt="" src="${URL.createObjectURL(file)}"></span>` : avaHTML(prevP());
-        q("#avPrev").innerHTML = gs ? `<div class="av-two"><div>${still}<small>Телефон</small></div><div><span class="fr-ava" style="background:${st.ava_color}"><img alt="" src="${gs}"></span><small>Комп (GIF)</small></div></div>` : still;
-        q("#avGRm").hidden = !gs;
-        q("#avA").innerHTML = [["", "Буква"], ...Object.entries(ANIMALS).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button data-a="${k}" title="${l}" aria-pressed="${!file && !st.avatar && (st.ava_animal || "") === k}">${avaHTML({...me(), avatar: null, ava_animal: k || null, ava_color: st.ava_color})}</button>`).join("");
-        q("#avC").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.c === st.ava_color));
-        q("#avRm").hidden = !(st.avatar || file);
-        const src = fullSrc(), canSm = !!(file || (M && M.avatar_full && st.avatar));
+        const has = !!(file || cur);
+        q("#avPrev").innerHTML = has ? `<span class="fr-ava" style="background:${color}">${img(posStyle(cfg.big))}</span>` : avaHTML({...me(), avatar: null, ava_animal: animal, ava_color: color});
+        q("#avNote").hidden = !(has && animated()); q("#avNote").textContent = "Это GIF: на компе двигается, на телефоне — первый кадр";
+        q("#avA").innerHTML = [["", "Буква"], ...Object.entries(ANIMALS).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button data-a="${k}" title="${l}" aria-pressed="${!has && (animal || "") === k}">${avaHTML({...me(), avatar: null, ava_animal: k || null, ava_color: color})}</button>`).join("");
+        q("#avC").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.c === color));
+        q("#avRm").hidden = !has;
+        const hist = avaHistMerge(avaEntries(M), avaHist(MEP)), used = new Set([...avaEntries(MEP), ...avaEntries(M)].map(avaKey)); // то, что сейчас стоит, из истории не убрать
+        q("#avHw").hidden = !hist.length || (hist.length === 1 && !!cur && avaKey(hist[0]) === avaKey(cur));
+        q("#avH").innerHTML = hist.map((e, i) => `<span class="av-h"><button type="button" data-hi="${i}" aria-pressed="${!file && !!cur && avaKey(e) === avaKey(cur)}" aria-label="Поставить эту аватарку" style="background:${color}">${avaImg(e.a || e.g, null, "", "", `loading="lazy" draggable="false"`)}${e.g ? "<i>GIF</i>" : ""}</button>${used.has(avaKey(e)) ? "" : `<button type="button" class="av-hx" data-hx="${i}" aria-label="Убрать из истории" title="Убрать из истории">×</button>`}</span>`).join("");
+        q("#avH").hist = hist;
         const bx = cfg.box, frS = cfg.shape === "free" ? ` style="width:${Math.round(150 * Math.min(1, bx.w / bx.h))}px;height:${Math.round(150 * Math.min(1, bx.h / bx.w))}px;border-radius:${bx.r}%"` : "";
+        const su = has ? stillUrl() : null, canSm = !!(file || (cur && (cur.f || (cur.g && redo))));
         q("#v6Ava").innerHTML = `<div class="av-lb">Форма в профиле</div><div class="v6-shp e7-shp">${[["square", "Квадрат"], ["round", "Скруглённый"], ["circle", "Круг"], ["portrait", "Прямоугольник"], ["free", "Своя"]].map(([k, l]) => `<button type="button" data-shp="${k}" aria-pressed="${cfg.shape === k}"><i class="v6-si ${k}"></i>${l}</button>`).join("")}</div>
-          <div class="e7-asz"><div class="e7-asz-st" id="avBoxSt"><div class="e7-asz-b" id="avBox" style="width:${bx.w}px;height:${bx.h}px;border-radius:${cfg.shape === "free" ? bx.r : {square: 6, round: 22, circle: 50, portrait: 6}[cfg.shape] || 6}%;background:${st.ava_color}">${src ? `<img alt="" src="${src}" draggable="false">` : ""}<i class="e7-h e7-hbr" data-avh="size" title="Тяни — размер"></i><i class="e7-h e7-htr" data-avh="rad" title="Тяни — скругление"></i></div></div>
+          <div class="e7-asz"><div class="e7-asz-st" id="avBoxSt"><div class="e7-asz-b" id="avBox" style="width:${bx.w}px;height:${bx.h}px;border-radius:${cfg.shape === "free" ? bx.r : {square: 6, round: 22, circle: 50, portrait: 6}[cfg.shape] || 6}%;background:${color}">${has ? img("") : ""}<i class="e7-h e7-hbr" data-avh="size" title="Тяни — размер"></i><i class="e7-h e7-htr" data-avh="rad" title="Тяни — скругление"></i></div></div>
             <div class="e7-asz-i"><b>Размер и форма мышкой</b><small>Тяни <span class="e7-dot"></span> в правом нижнем углу — меняется размер (с Shift — без искажения пропорций). <span class="e7-dot e7-dtr"></span> в правом верхнем — скругление: к центру круглее.</small><span class="e7-asz-n" id="avBoxN">${bx.w}×${bx.h} · скругление ${bx.r}%</span>${cfg.shape === "free" ? `<button type="button" class="ib" data-avbr="1">Сбросить</button>` : ""}</div></div>
-          ${src ? `<div class="v6-crops"><div class="v6-cw"><div class="v6-crop shape-${cfg.shape}" data-crop="big"${frS}><img alt="" src="${src}" style="${posStyle(cfg.big)}" draggable="false"></div><span>В профиле</span><input type="range" min="1" max="3" step=".02" value="${cfg.big.s}" data-zoom="big" aria-label="Масштаб в профиле"></div>
-            <div class="v6-cw"><div class="v6-crop sq${canSm ? "" : " off"}" data-crop="sm"><img alt="" src="${src}" style="${posStyle(canSm ? cfg.sm : {})}" draggable="false"></div><span>Везде на сайте</span>${canSm ? `<input type="range" min="1" max="3" step=".02" value="${cfg.sm.s}" data-zoom="sm" aria-label="Масштаб на сайте">` : `<small>Чтобы выбрать кадр, загрузи фото заново</small>`}</div>
-            ${gifSrc() ? `<div class="v6-cw"><div class="v6-crop shape-${cfg.shape}" data-crop="gp"${frS}><img alt="" src="${gifSrc()}" style="${posStyle(cfg.gp)}" draggable="false"></div><span>GIF на компе</span><input type="range" min="1" max="3" step=".02" value="${cfg.gp.s}" data-zoom="gp" aria-label="Масштаб GIF"></div>` : ""}</div><p class="v6-hint">Двигай картинку пальцем или мышкой, масштаб — ползунком. В ленте, рейтинге и комментариях аватар всегда маленький квадрат.</p>` : ""}`;
+          ${has ? `<div class="v6-crops"><div class="v6-cw"><div class="v6-crop shape-${cfg.shape}" data-crop="big"${frS}>${img(posStyle(cfg.big))}</div><span>В профиле</span><input type="range" min="1" max="3" step=".02" value="${cfg.big.s}" data-zoom="big" aria-label="Масштаб в профиле"></div>
+            <div class="v6-cw"><div class="v6-crop sq${canSm ? "" : " off"}" data-crop="sm">${su ? `<img alt="" src="${su}" style="${posStyle(canSm ? cfg.sm : {})}" draggable="false">` : ""}</div><span>Везде на сайте</span>${canSm ? `<input type="range" min="1" max="3" step=".02" value="${cfg.sm.s}" data-zoom="sm" aria-label="Масштаб на сайте">` : `<small>Чтобы выбрать кадр, загрузи фото заново</small>`}</div></div>
+            <p class="v6-hint">Двигай картинку пальцем или мышкой, масштаб — ползунком или колесом. В ленте, рейтинге и комментариях аватар всегда маленький квадрат.</p>` : ""}`;
       };
       q("#v6Ava").addEventListener("click", e => { if (e.target.closest("[data-avbr]")){ cfg.shape = "square"; cfg.box = {...AVA_BOX}; draw(); return; }
         const b = e.target.closest("[data-shp]"); if (!b) return; cfg.shape = b.dataset.shp;
@@ -94,7 +209,7 @@
         q("#avBoxN").textContent = `${b.w}×${b.h} · скругление ${b.r}%`; q("#v6Ava").querySelectorAll("[data-shp]").forEach(x => x.setAttribute("aria-pressed", x.dataset.shp === "free")); });
       const hEnd = () => { if (!hd) return; hd = null; draw(); };
       q("#v6Ava").addEventListener("pointerup", hEnd); q("#v6Ava").addEventListener("pointercancel", hEnd);
-      q("#v6Ava").addEventListener("input", e => { const z = e.target.closest("[data-zoom]"); if (!z) return; const k = z.dataset.zoom; cfg[k].s = +z.value; if (k === "sm") smMoved = true; const im = q(`[data-crop="${k}"] img`); if (im) im.style.cssText = posStyle(cfg[k]); });
+      q("#v6Ava").addEventListener("input", e => { const z = e.target.closest("[data-zoom]"); if (!z) return; const k = z.dataset.zoom; cfg[k].s = +z.value; if (k === "sm") smMoved = true; const im = q(`[data-crop="${k}"] img`); if (im){ im.style.cssText = posStyle(cfg[k]); im.dataset.css = im.dataset.scss = posStyle(cfg[k]); } if (k === "big"){ const pv = q("#avPrev img"); if (pv) pv.style.cssText = posStyle(cfg[k]); } });
       let drag = null;
       q("#v6Ava").addEventListener("pointerdown", e => { if (hd) return; const f = e.target.closest("[data-crop]"); if (!f || f.classList.contains("off")) return; e.preventDefault(); const k = f.dataset.crop; drag = {k, f, x: e.clientX, y: e.clientY, p: {...cfg[k]}}; f.setPointerCapture(e.pointerId); });
       q("#v6Ava").addEventListener("pointermove", e => { if (!drag) return; const r = drag.f.getBoundingClientRect(), c = cfg[drag.k];
@@ -105,34 +220,63 @@
       q("#v6Ava").addEventListener("wheel", e => { const f = e.target.closest("[data-crop]"); if (!f || f.classList.contains("off")) return; e.preventDefault(); const k = f.dataset.crop, c = cfg[k];
         c.s = Math.min(3, Math.max(1, +(c.s - e.deltaY * 0.0015).toFixed(3))); if (k === "sm") smMoved = true;
         const im = f.querySelector("img"); if (im) im.style.cssText = posStyle(c); const z = q(`[data-zoom="${k}"]`); if (z) z.value = c.s; }, {passive: false});
-      q("#avA").onclick = e => { const b = e.target.closest("[data-a]"); if (!b) return; st.ava_animal = b.dataset.a || null; st.avatar = null; file = null; draw(); };
-      q("#avC").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; st.ava_color = b.dataset.c; draw(); };
-      const takePhoto = f => { file = f; fileUrl = URL.createObjectURL(f); cfg.big = {x: 50, y: 50, s: 1}; cfg.sm = {x: 50, y: 50, s: 1}; smMoved = true; gifRm = gifRm && !gifFile; draw(); };
-      const takeGif = f => { if (f.size > 6 * 1024 * 1024){ toast("GIF тяжелее 6 МБ — сожми его, иначе сайт будет тормозить"); return false; }
-        gifFile = f; gifUrl = URL.createObjectURL(f); gifRm = false; cfg.gp = {x: 50, y: 50, s: 1}; if (!file && !st.avatar) takePhoto(f); else draw(); return true; };
-      const takeAva = f => { if (!f || !f.type.startsWith("image/")) return; if (/gif|apng/.test(f.type)){ if (takeGif(f) && (file === f || st.avatar)) toast("GIF — для компа. Фото для телефона: " + (file === f ? "первый кадр GIF" : "осталось прежнее")); } else takePhoto(f); };
-      q("#avF").onchange = e => { const f = e.target.files[0]; if (!f) return; if (/gif|apng/.test(f.type)){ if (takeGif(f)) takePhoto(f); } else takeAva(f); };
-      q("#avG").onchange = e => { const f = e.target.files[0]; if (f && f.type.startsWith("image/")) takeGif(f); };
-      q("#avGRm").onclick = () => { gifFile = null; gifRm = true; draw(); };
-      pasteTarget = takeAva; bindDrop(q("#avPrev"), takeAva); bindDrop(s.el, takeAva);
-      q("#avRm").onclick = () => { st.avatar = null; file = null; gifFile = null; gifRm = true; draw(); };
-      q("#avNo").onclick = async () => { if (first && !MEP?.ava_color){ await saveProf({ava_color: st.ava_color}); } s.close(); };
+      q("#avA").onclick = e => { const b = e.target.closest("[data-a]"); if (!b) return; animal = b.dataset.a || null; cur = null; file = null; draw(); };
+      q("#avC").onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; color = b.dataset.c; draw(); };
+      const take = async f => {
+        if (!f || !f.type.startsWith("image/")) return;
+        let moving = false;
+        try { moving = await avaIsAnim(f); } catch(err){ logErr("проверка аватарки", err); }
+        if (moving && f.size > 6 * 1024 * 1024){ toast("GIF тяжелее 6 МБ — сожми его, иначе сайт будет тормозить"); return; }
+        file = f; fileUrl = URL.createObjectURL(f); anim = moving; animal = null; cfg.big = avaPos(); cfg.sm = avaPos(); smMoved = true; draw(); loadStill();
+      };
+      q("#avF").onchange = e => { take(e.target.files[0]); e.target.value = ""; };
+      pasteTarget = take; bindDrop(q("#avPrev"), take); bindDrop(s.el, take);
+      q("#avRm").onclick = () => { cur = null; file = null; animal = null; draw(); };
+      q("#avH").onclick = async e => {
+        const hist = q("#avH").hist || [], x = e.target.closest("[data-hx]"), b = e.target.closest("[data-hi]");
+        if (x){
+          const gone = hist[+x.dataset.hx]; if (!gone || !confirm("Убрать эту аватарку из истории?")) return;
+          const cosm = {...((MEP && MEP.cosm) || {}), avah: hist.filter(h => avaKey(h) !== avaKey(gone))};
+          if (!(await saveProf({cosm}))) return;
+          if (!file && cur && avaKey(cur) === avaKey(gone)) cur = null;
+          draw(); return;
+        }
+        const h = b && hist[+b.dataset.hi]; if (!h) return;
+        file = null; animal = null; cur = {a: h.a || null, f: h.f || null, g: h.g || null};
+        cfg.big = avaPos(h.big); cfg.sm = avaPos(h.sm); smMoved = false; redo = !!(cur.g && !cur.a);
+        draw(); if (redo) loadStill();
+      };
+      q("#avNo").onclick = async () => { if (first && !MEP?.ava_color){ await saveProf({ava_color: color}); } s.close(); };
       q("#avOk").onclick = async () => {
         const btn = q("#avOk"); btn.disabled = true; btn.textContent = "Сохраняю…";
         try {
-          if (file){ st.avatar = await squareUpload(file, cfg.sm, put); st.avatar_full = await fullUpload(file, put); }
-          else if (smMoved && M && M.avatar_full && st.avatar){ try { st.avatar = await squareUpload(publicUrl(M.avatar_full), cfg.sm, put); } catch(err){ logErr("кадр аватарки", err); toast("Кадр для сайта не обновился — загрузи фото заново"); } }
-          if (!st.avatar) st.avatar_full = null;
-          if (gifFile) cfg.gif = (await put(gifFile, {type: gifFile.type || "image/gif"})).id; else if (gifRm) delete cfg.gif;
-          if (!st.avatar) delete cfg.gif;
-          st.ava_cfg = cfg.shape === "free" ? cfg : (({box, ...r}) => r)(cfg);
+          const st = {avatar: null, avatar_full: null, ava_animal: animal, ava_color: color}, out = {...cfg};
+          let gif = null, oldPair = false;
+          if (file){
+            const base = anim ? (still ? still.blob : await firstFrame(file)) : file;
+            st.avatar = await squareUpload(base, cfg.sm, put); st.avatar_full = await fullUpload(base, put);
+            if (anim) gif = (await put(file, {type: file.type || "image/gif"})).id;
+          } else if (cur){
+            gif = cur.g;
+            if (gif && redo){
+              try {
+                const base = still ? still.blob : await firstFrame(await bigBlob(gif));
+                st.avatar = await squareUpload(base, cfg.sm, put); st.avatar_full = await fullUpload(base, put);
+              } catch(err){ if (!cur.a) throw err; logErr("первый кадр аватарки", err); st.avatar = cur.a; st.avatar_full = cur.f; oldPair = true; } // гифка не скачалась — оставляем прежнее фото
+            } else {
+              st.avatar = cur.a; st.avatar_full = cur.f;
+              if (smMoved && cur.f){ try { st.avatar = await squareUpload(publicUrl(cur.f), cfg.sm, put); } catch(err){ logErr("кадр аватарки", err); toast("Кадр для сайта не обновился — загрузи фото заново"); } }
+            }
+          }
+          if (gif) Object.assign(out, {gif, gp: {...cfg.big}, ...(oldPair ? {} : {one: 1})});
+          st.ava_cfg = out.shape === "free" ? out : (({box, ...r}) => r)(out);
           if (draft){ draft.done(st); res(st); s.close(); }
           else if (await saveProf(st)){ toast("Аватар обновлён"); res(st); s.close(); }
-        } catch(e){ toast("Не получилось загрузить фото"); }
+        } catch(e){ logErr("аватарка: сохранить", e); toast("Не получилось загрузить фото"); }
         btn.disabled = false; btn.textContent = draft ? "Примерить" : first ? "Готово" : "Сохранить";
       };
-      draw();
-      if (draft && draft.file) takeAva(draft.file);
+      draw(); if (redo) loadStill();
+      if (draft && draft.file) take(draft.file);
     });
   }
   async function squareUpload(file, pos, put = (b, o) => assets.upload(b, o)){
@@ -153,6 +297,7 @@
     return (await put(blob, {type: "image/jpeg"})).id;
   }
   async function saveProf(patch){
+    patch = avaKeep(patch);
     const row = {user_id: ME.id, nick: NICK, ...patch};
     let {error} = await SB.from("profiles").upsert(row);
     if (error && /avatar_full|ava_cfg|cosm/.test(error.message || "")){ const onlyCosm = Object.keys(patch).every(k => k === "cosm"); ["avatar_full", "ava_cfg", "cosm"].forEach(k => { delete row[k]; delete patch[k]; });
@@ -424,7 +569,7 @@
     s.el.querySelector("#pfPw").onclick = () => { s.close(); passwordSheet(false); };
     s.el.querySelector("#pfBd").onclick = () => { s.close(); bdaySheet(); };
     s.el.querySelectorAll("[data-secbg],[data-theme-open],[data-worksheet],[data-impopen]").forEach(b => b.addEventListener("click", () => s.close()));
-    s.el.querySelectorAll("[data-secbg]").forEach(b => bindDrop(b, f => { s.close(); bgSheet(b.dataset.secbg, f); }));
+    s.el.querySelectorAll("[data-secbg]").forEach(b => bindDrop(b, f => { s.close(); secBgSheet(b.dataset.secbg, f); }));
     s.el.querySelector("#pfExp").onclick = e => runBackup(e.currentTarget);
     s.el.querySelector("#pfImpF").onchange = async e => {
       const f = e.target.files[0]; if (!f) return; const lb = s.el.querySelector('label[for="pfImpF"]');

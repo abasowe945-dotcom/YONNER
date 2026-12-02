@@ -71,7 +71,7 @@
     if ((el = pick("[data-profile]"))){ if (ME) profileSheet(); return; }
     if ((el = pick("[data-backup]"))){ runBackup(el); return; }
     if ((el = pick("[data-addk]"))){ openForm(null, el.dataset.addk); return; }
-    if ((el = pick("[data-secbg]"))){ bgSheet(el.dataset.secbg); return; }
+    if ((el = pick("[data-secbg]"))){ secBgSheet(el.dataset.secbg); return; }
     if ((el = pick("[data-user]"))){ go("user:" + el.dataset.user); return; }
     if ((el = pick("[data-fi]"))){ friendItemSheet(el.dataset.fi); return; }
     if ((el = pick("[data-coop]"))){ coopRoulette(el.dataset.coop); return; }

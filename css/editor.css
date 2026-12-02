@@ -142,3 +142,6 @@ body.ed7 .toast{z-index:99}
   body.ed7 .st-snd{bottom:auto;top:calc(8px + env(safe-area-inset-top,0px));left:8px;max-width:190px}
   body.ed7 .toast{bottom:auto;top:calc(12px + env(safe-area-inset-top,0px))}
 }
+.e9-to{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
+.e9-to button{padding:8px 12px;border:2px solid transparent;border-radius:10px;background:rgba(127,127,127,.16);color:inherit;font-weight:600;font-size:13px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.e9-to button[aria-pressed="true"]{border-color:#0a84ff;background:rgba(10,132,255,.18)}

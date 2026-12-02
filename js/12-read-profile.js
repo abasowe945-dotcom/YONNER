@@ -23,7 +23,7 @@
   // ================= 2.3: шапка — звук и фон раздела =================
   function syncSnd(){ const b = $("sndBtn"); if (!b) return; b.innerHTML = SND.on ? ICON.sound : ICON.mute; b.classList.toggle("off", !SND.on); b.title = SND.on ? "Выключить звуки" : "Включить звуки"; }
   $("sndBtn").onclick = () => { SND.set(!SND.on); syncSnd(); toast(SND.on ? "Звуки включены" : "Звуки выключены"); if (route === "more") renderMore(); };
-  $("bgBtn").onclick = () => { if (!ME){ toast("Сначала войди"); return; } if (route === "home"){ if (ed7On()) e9Open("look", "bg"); else pfBgSheet(); return; } const tab = (ROUTES[route] || ROUTES.home).tab; bgSheet(tab); };
+  $("bgBtn").onclick = () => { if (!ME){ toast("Сначала войди"); return; } if (route === "home"){ if (ed7On()) e9Open("look", "bg"); else pfBgSheet(); return; } const tab = (ROUTES[route] || ROUTES.home).tab; secBgSheet(tab); };
   syncSnd();
 
   // ================= 2.3: главная — твой профиль =================

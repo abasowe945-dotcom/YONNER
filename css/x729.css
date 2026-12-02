@@ -557,8 +557,10 @@ body.has-lyx{background:transparent!important}
 /* ================= 7.31: студия профиля ================= */
 /* фон блока */
 .ly-b{position:relative}
-.ly-b.has-bb{border-radius:18px;background:var(--bbg)!important;background-size:cover;padding:12px}
-.ly-b.has-bb>.pf-floor>.pf-box,.ly-b.has-bb>.pf-card{background:rgba(0,0,0,.28)!important;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.ly-b.has-bb{border-radius:18px;background:transparent!important;padding:12px;isolation:isolate}
+.ly-b>.bb-bg{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
+.ly-b>.bb-bg>i{position:absolute;inset:0;display:block;background-size:cover;background-repeat:no-repeat}
+.ly-b.has-bb>.pf-floor>.pf-box,.ly-b.has-bb>.pf-card{background:rgba(0,0,0,var(--bbglass,.28))!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 .ly.ly-edit .ly-b.has-bb{padding:8px}
 /* палитра */
 .pf.cs-pal{color:var(--pal-text)}
@@ -816,3 +818,8 @@ body.ly-editing #aMain{padding-bottom:230px}
   body.ly-editing .tabbar{display:none}
   body.ly-editing #aMain{padding-bottom:40px}
 }
+
+/* 7.42: тёмный стиль профиля остаётся тёмным и в светлой теме сайта — иначе кнопки и цифры в шапке пропадали */
+:root[data-mode="light"] .pf.v6t-dk :is(.pf-head,.pf-box,.pf-card),:root[data-mode="light"] .pf .ly-b.has-bb{--c-fg:#f2f3f5;--c-dim:#8f95a3;--c-cell:rgba(20,22,28,.82);--c-cell-out:rgba(255,255,255,.06);--c-line:rgba(255,255,255,.08);--c-ring:#66c0f4;--c-shadow:none;--hi:#fff;--ft-fg:rgba(255,255,255,.38);--hs-fade:rgba(17,19,24,.95);color:#f2f3f5;color-scheme:dark}
+:root[data-mode="light"] .pf.v6t-valve{--c-fg:#f2f3f5;--c-dim:#8f95a3;--c-cell:rgba(255,255,255,.05);--c-cell-out:rgba(255,255,255,.06);--c-line:rgba(255,255,255,.08);--c-shadow:none;--hi:#fff;--ft-fg:rgba(255,255,255,.38);background:#12161c;border-radius:14px;padding:14px;color-scheme:dark}
+:root[data-mode="light"] .pf.v6t .d7 .pf-stats span{background:transparent}
