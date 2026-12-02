@@ -153,7 +153,7 @@
       // выбрано: новый файл (file) или уже загруженная аватарка (cur = {a: квадрат, f: большое фото, g: гифка})
       let cur = M.avatar ? {a: M.avatar, f: M.avatar_full || null, g: c0.gif || null} : null;
       // redo — фото надо заново сделать из первого кадра гифки (старая пара «фото + гифка»)
-      let redo = !!(cur && cur.g && !c0.one), still = null, smMoved = false;
+      let redo = !!(cur && cur.g && (!c0.one || cur.a === cur.g)), still = null, smMoved = false;
       let file = null, fileUrl = null, anim = false;
       const s = openSheet(`<h3>${first ? "Выбери аватарку" : "Аватар"}</h3><p class="sub">Видна друзьям в ленте, в профиле, у релизов и в совместной рулетке. Перетащи фото или GIF сюда, вставь через Ctrl+V или выбери файл. GIF на компе двигается, а на телефоне и в мелких местах показывается его первый кадр.</p>
         <div class="av-prev" id="avPrev"></div><p class="av-note" id="avNote" hidden></p>
@@ -243,7 +243,7 @@
         }
         const h = b && hist[+b.dataset.hi]; if (!h) return;
         file = null; animal = null; cur = {a: h.a || null, f: h.f || null, g: h.g || null};
-        cfg.big = avaPos(h.big); cfg.sm = avaPos(h.sm); smMoved = false; redo = !!(cur.g && !cur.a);
+        cfg.big = avaPos(h.big); cfg.sm = avaPos(h.sm); smMoved = false; redo = !!(cur.g && (!cur.a || cur.a === cur.g));
         draw(); if (redo) loadStill();
       };
       q("#avNo").onclick = async () => { if (first && !MEP?.ava_color){ await saveProf({ava_color: color}); } s.close(); };
