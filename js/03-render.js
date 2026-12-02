@@ -232,6 +232,7 @@
   function futureSheet(it){
     if (!it) return; const g = isGame(it);
     const s = openSheet(`<div class="qa-top">${posterHTML(it, {rate:false})}<div><h3>${esc(it.title)}</h3><p class="sub">${esc([g ? "Игра" : KTYPES[it.type], it.genre].filter(Boolean).join(" · "))}<br>На будущее</p></div></div>
+      ${whoHTML(it)}
       ${canWrite ? `<button class="ib blue full" id="fTake">${g ? "Начать играть" : "Начать смотреть"}</button>
       <div class="acts" style="margin-top:10px"><button class="ib" id="fEd">Изменить</button><button class="ib red" id="fDel">Удалить</button></div><div class="delbox"></div>` : ""}`);
     s.el.querySelector(".qa-top .poster").classList.add("qa-poster");
@@ -246,6 +247,7 @@
       <p class="sub">${esc([g ? "Игра" : KTYPES[it.type], it.genre].filter(Boolean).join(" · "))}</p>
       <div style="font-size:44px;font-weight:800;letter-spacing:-.03em;line-height:1">${relCount(it).big}</div>
       <div style="color:#8e8e93;margin-top:4px">${relCount(it).small} · ${relLabel(it)}</div></div></div>
+      ${whoHTML(it)}
       ${canWrite ? `${isFuture(it) ? `<p class="sub" style="margin:0 0 10px">Лежит в «${g ? "Список желаемого" : "На будущее"}» и остаётся в календаре до выхода.</p>${d <= 0 ? `<button class="ib blue full" id="soTake">${g ? "Начать играть" : "Начать смотреть"}</button>` : ""}` : `<button class="ib blue full" id="soMove">${d <= 0 ? `Вышло, перенести в «${g ? "Список желаемого" : "На будущее"}»` : g ? "Буду играть — в «Список желаемого»" : "Буду смотреть — в «На будущее»"}</button>`}
       <div class="acts" style="margin-top:10px"><button class="ib" id="soEd">Изменить</button><button class="ib red" id="soDel">Удалить</button></div><div class="delbox"></div>` : ""}`);
     s.el.querySelector(".qa-top .poster").classList.add("qa-poster");

@@ -85,6 +85,7 @@
         <div>
           ${it.cover ? `<div class="s-banner"><img class="blur" alt="" src="${blobUrl(it.cover)}"><img class="front" alt="" src="${blobUrl(it.cover)}"><div class="lbl">${lbl}</div></div>`
             : `<div class="s-banner empty">${esc(it.title)}<div class="lbl">${lbl}</div></div>`}
+          ${whoHTML(it)}
           <h3 class="s-desc-h">Об этой игре</h3>
           <div class="s-desc">${it.desc ? esc(it.desc) : `<span style="color:var(--s-faint)">Описания нет. Нажми на карандаш и вставь его со страницы игры в Steam.</span>`}</div>
           <div class="s-blocks">
@@ -139,6 +140,7 @@
           ${isSeries(it) ? epBlock(it) : ""}
           ${canWrite ? `<div class="k-sts" id="stChips">${kOpts(it.type).map(([k,l]) => `<button type="button" data-st="${k}" style="--c:${KCOL[k]}" aria-pressed="${k===kNorm(it)}">${l}</button>`).join("")}</div>`
             : `<span class="k-status" style="background:${st.c}">${esc(st.l)}</span>`}
+          ${whoHTML(it)}
         </div>
       </div>
       <div class="k-lower k-glass">

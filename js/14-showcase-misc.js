@@ -803,6 +803,7 @@
         <p class="sub">${esc(sMeta(f))}</p>
         <p class="sub sg-from">${avaHTML(profOf(x.from_user), "xs")} <span><b style="color:inherit">${esc(who)}</b> предлагает ${SK[k].verb}${typeof f.fromRating === "number" ? ` · его оценка <b class="${rateCls(f.fromRating)}">${num1(f.fromRating)}</b>` : ""}</span></p>
         ${x.note ? `<p class="sg-note">«${esc(x.note)}»</p>` : ""}</div></div>
+      ${whoHTML(f, {kind: k})}
       ${f.desc ? `<p class="sub" style="margin:14px 0 0;max-height:140px;overflow:auto;white-space:pre-line">${esc(String(f.desc).slice(0, 900))}</p>` : ""}
       ${have ? `<div class="acts" style="margin-top:16px"><button class="ib full" disabled>Уже есть у тебя · ${esc(sMyLab(have, k))}</button></div><div class="acts" style="margin-top:8px"><button class="ib" data-sgx="hide">Убрать из предложений</button></div>`
       : `<div class="av-lb" style="margin-top:16px">Сохранить к себе как</div><div class="sg-st" id="sgSt">${opts.map(([v, l, ic]) => `<button type="button" data-st="${v}" aria-pressed="${v === st}" style="--c:${sCol(v)}">${ic}${l}</button>`).join("")}</div>
@@ -869,7 +870,8 @@
     const take = k === "read" ? [["plan", "В планы"], ["done", "Только что дочитал"], ["old", "Читал давно"]] : k === "game" ? [["future", "В список желаемого"], ["done", "Только что прошёл"], ["old", "Играл давно"]] : [["future", "Забрать на будущее"], ["done", "Только что посмотрел"], ["old", "Смотрел давно"]];
     const s = openSheet(`<div class="qa-top">${sPoster(f)}<div><h3>${esc(f.title)}</h3><p class="sub">${esc(sMeta(f))}</p>
         ${m ? `<p class="sub" style="margin-top:8px">У тебя: <b style="color:inherit">${esc(sMyLab(m, k))}</b>${mr != null ? ` · твоя оценка <b class="${rateCls(mr)}">${num1(mr)}</b>` : ""}</p>` : ""}</div></div>
-      <div class="av-lb" style="margin-top:14px">Советуют</div>
+      <div style="margin-top:14px">${whoHTML(f, {kind: k})}</div>
+      <div class="av-lb">Советуют</div>
       <div class="rcs-l">${g.recs.map(r => `<div class="rcs-r">${avaHTML(profOf(r.user_id), "sm")}<div class="t"><b>${esc(r.user_id === ME.id ? "Ты" : nickOf(r.user_id))}</b><small>${esc(agoTs(r.created_at))}</small>${r.note ? `<em>«${esc(r.note)}»</em>` : ""}</div>${r.rating != null ? `<span class="rt ${rateCls(r.rating)}">${num1(r.rating)}</span>` : `<span class="rt none">без оценки</span>`}${r.user_id === ME.id ? `<button class="rcs-x" data-recdel="${esc(r.id)}" title="Убрать свой совет" aria-label="Убрать свой совет">×</button>` : ""}</div>`).join("")}</div>
       ${f.desc ? `<p class="sub" style="margin:14px 0 0;max-height:130px;overflow:auto;white-space:pre-line">${esc(String(f.desc).slice(0, 900))}</p>` : ""}
       ${m ? `<div class="acts" style="margin-top:16px"><button class="ib full" data-recopen="1">Открыть у себя</button></div>`

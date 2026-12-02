@@ -253,6 +253,7 @@
         <div class="rs-st" id="rsS">${[...RSTAT3, ["old", "Читал давно"]].map(([k, l]) => `<button type="button" data-v="${k}" class="st-${k === "old" ? "done st-old" : k}" aria-pressed="${k === "old" ? !!(r.noDate && r.status === "done") : r.status === k && !(k === "done" && r.noDate)}">${k === "done" ? CHECK_I : ""}${l}</button>`).join("")}</div>
         <button type="button" class="rs-fav${r.fav ? " on" : ""}" id="rsFav" aria-pressed="${!!r.fav}">${HEART_O}<span>${r.fav ? "В любимых — стоит на витрине" : "Добавить в любимые"}</span></button>
       </div></div>
+      ${isNew ? "" : whoHTML(r, {kind: "read"})}
       <div class="av-lb">Оценка</div>${wheelHTML("rsMy", r.myRating)}
       <label class="f" style="margin-top:12px">Описание <small style="text-transform:none;letter-spacing:0;opacity:.7">по желанию</small><textarea class="in rs-ta" id="rsDs" rows="3" placeholder="О чём, чем зацепило, кому советуешь">${esc(r.desc || "")}</textarea></label>
       <details class="rs-more"${r.chTotal || r.chRead || r.publisher || r.url ? " open" : ""}><summary>Главы, издатель, ссылка</summary>
@@ -550,6 +551,7 @@
           <div class="evp-acts"><button class="ib" data-evinv="${esc(e.id)}">Пригласить</button><button class="ib tg" data-tgcopy="watch:${esc(e.id)}" title="Скопировать приглашение для Телеграма"><svg viewBox="0 0 24 24" fill="currentColor" width="16" height="16" aria-hidden="true"><path d="M21.6 4.3 18.4 19.5c-.2 1-.9 1.3-1.8.8l-4.9-3.6-2.4 2.3c-.3.3-.5.5-1 .5l.3-5 9.2-8.3c.4-.4-.1-.6-.6-.2L5.9 13.2 1 11.7c-1-.3-1.1-1 .2-1.5L20.2 2.9c.9-.3 1.7.2 1.4 1.4Z"/></svg>Для Телеграма</button>${f.cover ? `<button class="ib" data-tgposter="${esc(e.id)}" title="Скопировать постер картинкой — вставь в Телеграм, а текст в подпись">Постер</button>` : ""}${own ? `<button class="ib" data-wedit="${esc(e.id)}">Изменить</button><button class="ib red" data-evdel="${esc(e.id)}">Отменить</button>` : ""}</div>
           <div class="wp-ppl">${ppl(grp("going"), "go", "Идут")}${ppl(grp("not"), "no", "Не идут")}${ppl(grp("invited"), "", "Позвали")}</div>
         </div></div>
+      ${whoHTML(f)}
       <section class="wc"><div class="wc-h">Обсуждение<small>${posts.length ? `${posts.length} ${plural(posts.length, "сообщение", "сообщения", "сообщений")}` : ""}</small></div>
         <div class="wc-list" id="wcL">${posts.length ? posts.map(p => { const lk = likesOf(p.id), mine = p.user_id === ME.id, liked = lk.some(l => l.user_id === ME.id);
           return `<div class="wc-m${mine ? " me" : ""}">${avaHTML(profOf(p.user_id))}<div class="wc-b"><span class="nk">${esc(profOf(p.user_id).nick || "")}</span>${p.body ? `<div class="tx${onlyEmo(p.body) ? " big" : ""}">${richText(p.body)}</div>` : ""}${p.image ? `<img src="${publicUrl(p.image)}" alt="" data-vkimg="${esc(p.image)}" loading="lazy">` : ""}
@@ -898,6 +900,7 @@
         <p class="sub">${esc([RTYPE[r.type], r.publisher, r.year].filter(Boolean).join(" · "))}</p>
         <p class="sub" style="margin-top:8px">${avaHTML(profOf(uid), "xs")} <b style="color:inherit">${esc(frNick(uid))}</b>: ${esc((RSTAT3.find(x => x[0] === rNorm(r.status)) || [])[1] || "")}${r.chTotal ? ` · ${r.chRead || 0} из ${r.chTotal} гл.` : ""}${r.myRating != null ? ` · оценка <b style="color:inherit">${num1(r.myRating)}</b>` : ""}</p>
         ${r.url ? `<p class="sub" style="margin-top:6px"><a href="${esc(r.url)}" target="_blank" rel="noopener" style="color:#f5a623">Где читать ↗</a></p>` : ""}</div></div>
+      <div style="margin-top:14px">${whoHTML(r, {kind: "read"})}</div>
       ${r.desc ? `<p class="sub" style="margin:14px 0 0;max-height:150px;overflow:auto;white-space:pre-line">${esc(String(r.desc).slice(0, 900))}</p>` : ""}
       <div class="acts" style="margin-top:16px">${mineHas ? `<button class="ib full" disabled>Уже есть у тебя</button>` : `<button class="ib blue full" id="frTake" style="background:#f5a623;color:#1b1206">В мои «В планах»</button>`}</div>`);
     const b = s.el.querySelector("#frTake"); if (b) b.onclick = async () => { b.disabled = true;

@@ -103,6 +103,15 @@ async function run() {
     if (pl.hit !== "Крылья" || pl.flop !== "Борщ") fails.push("заведения: хит/провал посчитаны неверно");
     if (!/Расхождения/i.test(pl.top) || !/Позорная доска/i.test(pl.top)) fails.push("заведения: нет топов");
     await p.evaluate(() => { document.querySelectorAll(".sh-wrap").forEach(x => x.remove()); plS.view = "map"; });
+    // «Кто смотрел / играл»: блок есть в карточке друга и в своей карточке, статусы разложены по рядам
+    const who = await p.evaluate(async fid => { const w = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      friendItemSheet(fid + "/f1"); await w(700);
+      out.friend = (document.querySelector(".sh .kw") || {}).innerText || "";
+      document.querySelectorAll(".sh-wrap").forEach(x => x.remove()); sheets.length = 0;
+      const box = document.createElement("div"); document.body.appendChild(box);
+      box.innerHTML = whoHTML({title: "Игра 2", kind: "game", type: undefined}); out.own = box.innerText; box.remove();
+      return out; }, FUID);
+    if (!/FRIEND/.test(who.friend) || !/FRIEND/.test(who.own)) fails.push("кто смотрел: нет друга в блоке " + JSON.stringify(who));
     for (const r of routes) { await p.evaluate(h => { location.hash = h; }, r); await p.waitForTimeout(400); }
     const fr = await p.evaluate(fid => { try { return typeof frItems === "function" ? frItems(fid).length : -1; } catch (e) { return -2; } }, FUID);
     if (fr !== 1500) fails.push(`полка друга: загружено ${fr} из 1500 записей`);

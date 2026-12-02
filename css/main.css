@@ -3559,3 +3559,23 @@ html:has(body.view-open),body.view-open{overflow:hidden}
 .af-alt button i{font-style:normal;opacity:.55;margin-left:4px}
 /* 7.15: крестик «убрать с полки» справа, значок ссылки — слева, чтобы не налезали */
 :is(.pf-c,.sc-c):has(.sc-x) .ln{right:auto;left:7px}
+
+/* ===== 7.18: кто смотрел / играл / читал — блок в карточках ===== */
+.kw{margin:14px 0;padding:12px 14px 6px;border-radius:14px;background:rgba(127,127,127,.12);font-family:var(--ios);text-align:left;white-space:normal;min-width:0}
+.kw h4{margin:0 0 8px;font:700 11px/1 var(--ios);letter-spacing:.12em;text-transform:uppercase;opacity:.6}
+.kw-row{display:grid;grid-template-columns:112px minmax(0,1fr);gap:8px;align-items:start;padding:7px 0;border-top:1px solid rgba(127,127,127,.18);--kw:#8e8e93}
+.kw-row.kw-done{--kw:#30d158} .kw-row.kw-now{--kw:#3b9bff} .kw-row.kw-drop{--kw:#ff5a50} .kw-row.kw-pause{--kw:#e6bb22} .kw-row.kw-want{--kw:#b48cff}
+.kw-l{display:flex;align-items:center;gap:7px;min-height:34px;font:650 13px/1.2 var(--ios)}
+.kw-l i{flex:none;width:8px;height:8px;border-radius:2px;background:var(--kw)}
+.kw-l small{font:600 12px/1 var(--ios);opacity:.5;font-variant-numeric:tabular-nums}
+.kw-p{display:flex;flex-wrap:wrap;gap:6px;min-width:0}
+.kw-c{display:inline-flex;align-items:center;gap:7px;max-width:100%;min-height:34px;padding:3px 9px 3px 4px;border-radius:9px;background:rgba(127,127,127,.15)}
+.kw-t{display:grid;min-width:0;line-height:1.2}
+.kw-t b{font:600 13px/1.2 var(--ios);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kw-t small{font:500 11px/1.25 var(--ios);opacity:.62}
+.kw-c em{flex:none;font:800 13px/1 var(--ios);font-style:normal;font-variant-numeric:tabular-nums;padding-left:2px}
+.kw-c em.green{color:#30d158} .kw-c em.yellow{color:#e6bb22} .kw-c em.red{color:#ff5a50}
+.kw p.kw-no,.k-lower .kw p.kw-no{margin:0;padding:6px 0 7px;font:500 12.5px/1.35 var(--ios);opacity:.55}
+.sh .kw{margin:0 0 14px}
+@media (max-width:520px){ .kw-row{grid-template-columns:minmax(0,1fr);gap:5px} .kw-l{min-height:0} }
+.kw .fr-ava{width:26px;height:26px;border-radius:7px;font-size:12px;display:inline-grid}

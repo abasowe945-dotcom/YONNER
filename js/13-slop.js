@@ -387,6 +387,7 @@
         </div>
       </div>
       <div class="slp-c-body">
+        ${whoHTML({type: "game", title: g.title, steamId: g.steam_id || null}, {kind: "game", extra: kwSlop(g)})}
         ${g.descr ? `<p class="slp-c-desc">${esc(g.descr)}</p>` : ""}
         ${out ? `<section class="slp-blk"><h3>${SLI.flag}Как у тебя с этой игрой</h3>
           <div class="slp-seg">${Object.entries(SL_ST).map(([k, v]) => `<button class="slp-st ${k}${my && my.status === k ? " on" : ""}" type="button" data-sl-st="${k}" aria-pressed="${!!(my && my.status === k)}">${SLI[v.ic]}${v.l}</button>`).join("")}</div>
