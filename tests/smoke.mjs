@@ -130,7 +130,7 @@ async function run() {
       out.stk = (MEP.cosm.stk || []).length; out.libS = MEP.cosm.lib.stk.length;
       out.bad = (bgSheet("https://example.com/x"), await w(300), !!document.querySelector(".bgi-err"));
       document.querySelectorAll(".sh-wrap").forEach(x => x.remove()); sheets.length = 0;
-      csTab = "steam"; document.querySelector("[data-cosm]").click(); await w(400); out.tut = !!document.querySelector(".bgi-tut");
+      csTab = "steam"; csSheet(); await w(400); out.tut = !!document.querySelector(".bgi-tut");
       document.querySelectorAll(".sh-wrap").forEach(x => x.remove()); sheets.length = 0; csTab = "theme";
       return out; });
     if (st.btns !== "header,bg" || !st.vid) fails.push("импорт из Steam: окно превью без кнопок или видео " + JSON.stringify(st));
@@ -138,7 +138,37 @@ async function run() {
     if (st.lib !== 1 || st.stk !== 1 || st.libS !== 1) fails.push("импорт из Steam: «Мои фоны/стикеры» не пополнились " + JSON.stringify(st));
     if (!st.bad) fails.push("импорт из Steam: чужая ссылка не отбилась");
     if (!st.tut) fails.push("импорт из Steam: нет туториала во вкладке «Из Steam»");
+    // редактор «Оформление»: примерка не пишет в базу, «Отмена» возвращает всё, «Применить» и темы сохраняются
+    const ed = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), out = {};
+      const q = s => document.querySelector(s), cls = () => q("#aMain .pf").className;
+      const writes = () => window.__SBLOG.filter(x => x.name === "profiles" && x.ops.some(o => ["upsert", "update", "insert"].includes(o))).length;
+      window.confirm = () => true; location.hash = "#home"; await w(700);
+      out.btn = !!q('.pf-head [data-e9open]') && !q('.pf-head [data-cosm]');
+      const me = JSON.stringify(MEP), cls0 = cls(), n0 = writes();
+      if (!q('.pf-head [data-e9open]')) return out;
+      q('.pf-head [data-e9open]').click(); await w(600);
+      out.open = !!q("#ed7");
+      q('#ed7 [data-e9v="theme"][data-val="goth"]').click(); await w(500);
+      out.tried = /v6t-goth/.test(cls());
+      q('#ed7 [data-e9="cancel"]').click(); await w(600);
+      out.cancel = !q("#ed7") && cls() === cls0 && JSON.stringify(MEP) === me && writes() === n0;
+      q('.pf-head [data-e9open]').click(); await w(600);
+      q('#ed7 [data-e9v="theme"][data-val="neon"]').click(); await w(500);
+      q('#ed7 [data-e9="save"]').click(); await w(400); q("#e9Nm").value = "Тест"; q("#e9Ok").click(); await w(900);
+      out.theme = MEP.cosm.saved && MEP.cosm.saved.length === 1 && MEP.cosm.saved[0].look.theme === "neon" && MEP.cosm.theme !== "neon";
+      q('#ed7 [data-e9="apply"]').click(); await w(1000);
+      out.apply = !q("#ed7") && MEP.cosm.theme === "neon" && MEP.cosm.saved.length === 1;
+      return out; });
+    for (const [k, t] of [["btn", "нет единой кнопки у владельца"], ["open", "не открылся"], ["tried", "стиль не примерился"], ["cancel", "«Отмена» не вернула профиль"], ["theme", "тема не сохранилась"], ["apply", "«Применить» не сработало"]])
+      if (!ed[k]) fails.push("редактор оформления: " + t);
     errs.forEach(e => fails.push("вошедший: " + e)); await ctx.close(); }
+  // 3. не владелец: пока редактор открыт только владельцу, у друзей старые кнопки
+  { const sess = {user: {id: UID, email: "t@t.t"}, access_token: "x"};
+    const {p, ctx, errs} = await page(sess, {...fixtures(1), is_nexus_admin: false}, "friend");
+    await p.evaluate(() => { location.hash = "#home"; }); await p.waitForTimeout(900);
+    const old = await p.evaluate(() => !!document.querySelector(".pf-head [data-cosm]") && !!document.querySelector(".pf-head [data-lyedit]") && !document.querySelector("[data-e9open]"));
+    if (!old) fails.push("не владелец: пропали старые кнопки оформления или виден новый редактор");
+    errs.forEach(e => fails.push("не владелец: " + e)); await ctx.close(); }
   await browser.close();
   if (fails.length) { console.error("ПРОВАЛ:\n - " + [...new Set(fails)].join("\n - ")); process.exit(1); }
   console.log("OK: все разделы открылись без ошибок");

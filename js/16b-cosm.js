@@ -92,9 +92,9 @@
 
   // картинка шапки: что надето (или черновик), с проверкой чисел
   function csHdr(p){ const h = csCosm(p).hdr; if (!h || !(h.img || h.blob)) return null;
-    return {url: h.blob || publicUrl(h.img), v: !!h.v && !h.blob, pst: h.pst && !h.blob ? publicUrl(h.pst) : "", h: ["s", "m", "l", "xl"].includes(h.h) ? h.h : "m", dim: csNum(h.dim, 0, 90, 35), x: csNum(h.x, 0, 100, 50), y: csNum(h.y, 0, 100, 50), blur: csNum(h.blur, 0, 16, 0)}; }
+    return {url: h.blob || publicUrl(h.img), v: !!h.v && !h.blob, pst: h.pst && !h.blob ? publicUrl(h.pst) : "", h: ["s", "m", "l", "xl"].includes(h.h) ? h.h : "m", dim: csNum(h.dim, 0, 90, 35), s: csNum(h.s, 1, 3, 1), x: csNum(h.x, 0, 100, 50), y: csNum(h.y, 0, 100, 50), blur: csNum(h.blur, 0, 16, 0)}; }
   // 7.11: содержимое шапки — картинка или видео из Steam (в лёгком режиме вместо видео постер)
-  function csHdrIn(H){ const bl = H.blur ? `filter:blur(${H.blur}px);inset:-${H.blur * 2}px;` : "";
+  function csHdrIn(H){ const bl = (H.blur ? `filter:blur(${H.blur}px);inset:-${H.blur * 2}px;` : "") + (H.s > 1 ? `transform:scale(${H.s});transform-origin:${H.x}% ${H.y}%;` : "");
     if (H.v && !(typeof bgLite === "function" && bgLite())) return `<video src="${esc(H.url)}"${H.pst ? ` poster="${esc(H.pst)}"` : ""} autoplay muted loop playsinline preload="auto" style="object-position:${H.x}% ${H.y}%;${bl}"></video>`;
     return `<i style="background-image:url('${esc(H.v ? H.pst : H.url)}');background-position:${H.x}% ${H.y}%;${bl}"></i>`; }
   // шрифты, размеры и цвета разделов — стили только внутри профиля
@@ -297,7 +297,7 @@
     q("#csOk").onclick = async () => { const b = q("#csOk"); b.disabled = true; lsSet("nexus_fx_off", q("#csFxOff").checked ? "1" : "0");
       try {
         if (hdrFile && cur.hdr){ b.textContent = "Загружаю шапку…"; cur.hdr.img = (await assets.upload(hdrFile, {type: hdrFile.type})).id; hdrFile = null; }
-        const out = {...cur, st: (MEP && MEP.cosm && MEP.cosm.st) || undefined, hdr: cur.hdr ? {img: cur.hdr.img, v: cur.hdr.v || undefined, pst: cur.hdr.pst || undefined, h: cur.hdr.h, dim: cur.hdr.dim, x: cur.hdr.x, y: cur.hdr.y, blur: cur.hdr.blur} : null};
+        const out = {...cur, st: (MEP && MEP.cosm && MEP.cosm.st) || undefined, hdr: cur.hdr ? {img: cur.hdr.img, v: cur.hdr.v || undefined, pst: cur.hdr.pst || undefined, h: cur.hdr.h, dim: cur.hdr.dim, s: cur.hdr.s, x: cur.hdr.x, y: cur.hdr.y, blur: cur.hdr.blur} : null};
         Object.keys(out.txt || {}).forEach(k => { const v = out.txt[k]; if (!v || !(v.f || csCol(v.c) || csNum(v.s, 60, 220, 100) !== 100)) delete out.txt[k]; });
         if (await saveProf({cosm: out})){ saved = true; toast("Оформление сохранено"); s.close(); }
       } catch(err){ toast(err && err.code ? upErr(err) : "Не сохранилось"); if (!(err && err.code)) logErr("оформление: сохранение", err); }
@@ -417,7 +417,7 @@
       <li><b>Не перегружай:</b> много сложных свечений и частиц раздувают вес и греют телефон. Лучше простое кольцо с одним бегущим бликом.</li>
       <li><b>Проверка:</b> после загрузки открой подгонку и посмотри на аватарке. Если тормозит, уменьши до 400×400 или убери кадры.</li></ul>
     </details></div>`;
-  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-cosm]"); if (b) csSheet(); });
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-cosm]"); if (b){ if (ed7On()) e9Open("look"); else csSheet(); } });
 
   // ---- «Открыто новое» — один раз на каждую вещь
   let csNoticed = false;

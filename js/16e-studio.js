@@ -47,7 +47,7 @@
       const dim = Math.max(0, Math.min(90, +b.dim || 0)) / 100, g = b.grad ? `linear-gradient(${Math.round(+b.ang || 135)}deg,${stCol(b.c1) || "#222"},${stCol(b.c2) || "#000"})` : "";
       el.style.setProperty("--bbg", `linear-gradient(rgba(0,0,0,${dim}),rgba(0,0,0,${dim}))${b.img ? `,url('${stMed(b.img)}') ${Math.round(+b.x || 50)}% ${Math.round(+b.y || 50)}%/cover` : ""}${g ? "," + g : ""}`); });
     // стикеры: привязаны к блоку или к шапке, координаты — в процентах блока, поэтому на телефоне встают туда же
-    const ed = lyEditing(mine);
+    const ed = lyEditing(mine) && (!LY_ED.ed7 || LY_ED.ed7 === "look");
     pf.querySelectorAll(".stk").forEach(s => s.remove());
     (Array.isArray(C.stk) ? C.stk : []).slice(0, 40).forEach(s => {
       const host = s.b === "head" ? pf.querySelector(".pf-head") : pf.querySelector(`.ly-b[data-lyk="${CSS.escape(s.b || "")}"]`); if (!host) return;
@@ -139,10 +139,12 @@
     s.el.addEventListener("input", e => { const d = e.target.dataset; if (d.bbr){ b[d.bbr] = +e.target.value; if (b.dim == null) b.dim = 35; live(); } else if (d.bbc){ b[d.bbc] = e.target.value; b.grad = true; live(); } });
     s.el.addEventListener("change", e => { if (e.target.dataset.bbg){ b.grad = e.target.checked; if (b.dim == null) b.dim = 35; live(); } });
     s.el.addEventListener("click", e => { const t = e.target.closest("button"); if (!t) return; const d = t.dataset;
-      if (d.bbi){ const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.onchange = () => { const f = i.files[0]; if (!f) return; if (f.size > 3.4 * 1024 * 1024){ toast("Картинка тяжелее 3,4 МБ — сожми её"); return; } const key = "bb" + k; LY_ED.files[key] = f; b.img = URL.createObjectURL(f); b.fk = key; if (b.dim == null) b.dim = 35; draw(); live(); }; i.click(); }
+      if (d.bbi){ const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.onchange = () => take(i.files[0]); i.click(); }
       else if (d.bbix){ delete b.img; delete b.fk; draw(); live(); }
       else if (d.bbclr){ delete LY_ED.bb[k]; s.close(); lyDraw(); }
       else if (d.bbok) s.close(); });
+    const take = f => { if (!f || !f.type.startsWith("image/")) return; if (f.size > 3.4 * 1024 * 1024){ toast("Картинка тяжелее 3,4 МБ — сожми её"); return; } const key = "bb" + k; LY_ED.files[key] = f; b.img = URL.createObjectURL(f); b.fk = key; if (b.dim == null) b.dim = 35; draw(); live(); };
+    pasteTarget = take; bindDrop(s.el, take);
     draw();
   }
   // ---- палитра
@@ -199,6 +201,11 @@
   // ---- свои темы, «взять у друга», галерея
   const stLook = c => { const o = {}; ST_LOOK.forEach(k => { if (c && c[k] != null) o[k] = lyJ(c[k]); }); return o; };
   function stApplyLook(look, from){
+    // новый редактор: примерка идёт в его черновик
+    if (ed7On()){
+      const put = () => { if (ED7){ e9ApplyLook(look); toast(`Примерил${from ? " оформление " + from : ""}. Нравится — «Применить»`); } };
+      if (ED7) put(); else { e9Open("th"); setTimeout(put, 450); }
+      return; }
     if (!LY_ED) lyStart(true);
     ["grid", "bgx", "pal", "nk", "stk", "bb"].forEach(k => { LY_ED[k] = look[k] != null ? lyJ(look[k]) : (k === "stk" ? [] : k === "bb" ? {} : null); });
     if (!LY_ED.grid) LY_ED.grid = lyNorm(LY_PRESET.launcher());
@@ -213,13 +220,13 @@
   const stSw = t => { const pal = t.pal || {}, g = t.bgx || {}; return [pal.bg, pal.card, pal.ac, pal.ac2, g.c1, g.c2].map(stCol).filter(Boolean).slice(0, 5); };
   async function stGallery(onlyUid){
     if (!FR) await loadFriends();
-    const s = openSheet(`<h3>${onlyUid ? "Оформление " + esc(frNick(onlyUid)) : "Темы друзей"}</h3><p class="sub">«Примерить» — оформление встанет на твой профиль в конструкторе. Нравится — жмёшь «Готово», нет — «Отмена», ничего не потеряется.</p><div id="thG"><p class="a-sub">Загружаю…</p></div>`, {wide: true});
+    const s = openSheet(`<h3>${onlyUid ? "Оформление " + esc(frNick(onlyUid)) : "Темы друзей"}</h3><p class="sub">«Примерить» — оформление встанет на твой профиль ${ed7On() ? "черновиком. Нравится — жмёшь «Применить»" : "в конструкторе. Нравится — жмёшь «Готово»"}, нет — «Отмена», ничего не потеряется.</p><div id="thG"><p class="a-sub">Загружаю…</p></div>`, {wide: true});
     await stLoadLikes();
     const draw = () => {
       const list = [];
       FR.profiles.forEach(pp => { const p = ME && pp.user_id === ME.id ? {...pp, ...myProf()} : pp; if (onlyUid && p.user_id !== onlyUid) return; const c = p.cosm || {};
         if (onlyUid || (ME && p.user_id !== ME.id)){ const look = stLook(c); if (Object.keys(look).length) list.push({p, tid: "@live", name: "Профиль целиком", look, live: true}); }
-        (Array.isArray(c.saved) ? c.saved : []).forEach(t => t && t.id && t.look && list.push({p, tid: t.id, name: t.name || "Без названия", look: t.look})); });
+        (Array.isArray(c.saved) ? c.saved : []).forEach(t => t && t.id && t.look && (t.share !== false || (ME && p.user_id === ME.id)) && list.push({p, tid: t.id, name: t.name || "Без названия", look: t.look})); });
       const lk = (o, t) => (TH_LIKES || []).filter(x => x.owner === o && x.tid === t);
       list.sort((a, b) => lk(b.p.user_id, b.tid).length - lk(a.p.user_id, a.tid).length);
       s.el.querySelector("#thG").innerHTML = list.length ? `<div class="th-g">${list.map(x => { const sw = stSw(x.look), L = lk(x.p.user_id, x.tid), on = L.some(l => ME && l.user_id === ME.id), mine = ME && x.p.user_id === ME.id;
@@ -244,7 +251,7 @@
   document.addEventListener("click", e => {
     const t = e.target.closest && e.target.closest("[data-stbb],[data-stadd],[data-stpal],[data-stnk],[data-stsnd],[data-stgal],[data-stsave],[data-sttake]"); if (!t || !ME) return;
     e.preventDefault(); const d = t.dataset;
-    if (d.sttake){ const p = FR && FR.profiles.find(x => x.user_id === d.sttake); if (!p) return; const look = stLook(p.cosm || {}), sv = Array.isArray((p.cosm || {}).saved) ? p.cosm.saved : [];
+    if (d.sttake){ const p = FR && FR.profiles.find(x => x.user_id === d.sttake); if (!p) return; const look = stLook(p.cosm || {}), sv = (Array.isArray((p.cosm || {}).saved) ? p.cosm.saved : []).filter(t => t && t.share !== false);
       if (sv.length) stGallery(d.sttake); else if (Object.keys(look).length) stApplyLook(look, p.nick); else toast(`${p.nick} пока ничего не оформлял`); return; }
     if (d.stgal){ stGallery(); return; }
     if (!LY_ED) return;

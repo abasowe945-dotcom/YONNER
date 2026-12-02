@@ -26,6 +26,7 @@
 
   // поставить то, что пришло из импорта, в профиль
   async function bgApply(r){
+    if (typeof ED7 !== "undefined" && ED7) return e9FromSteam(r); // открыт редактор — только примеряем
     const c = {...((MEP && MEP.cosm) || {})}, lib = bgLib(), v = r.media === "video" || undefined;
     const keep = (k, o, key) => { lib[k] = [o, ...lib[k].filter(x => x[key] !== o[key])].slice(0, 60); };
     if (r.target === "avatar"){
@@ -96,7 +97,7 @@
       const t = b.dataset.bgt, st = q("#bgiS"); box.querySelectorAll("[data-bgt]").forEach(x => x.disabled = true); b.textContent = "Ставлю…";
       if (st) st.textContent = cur.info.files && (cur.info.files.mp4 || cur.info.files.webm) ? "Качаю видео — это до минуты" : "Качаю файл…";
       try { const r = await bgCall({url: cur.url, action: "import", target: t});
-        if (await bgApply(r)){ toast(BG_DONE[t] || "Готово"); s.close(); if (route !== "home") go("home"); else render(); }
+        if (await bgApply(r)){ toast(typeof ED7 !== "undefined" && ED7 ? "Примерил. Нравится — «Применить»" : BG_DONE[t] || "Готово"); s.close(); if (route !== "home") go("home"); else render(); }
         else throw new Error("профиль не сохранился");
       } catch(err){ if (st) st.textContent = "Не получилось: " + err.message; logErr("импорт из Steam: " + t, err);
         box.querySelectorAll("[data-bgt]").forEach(x => { x.disabled = false; x.textContent = BG_TGT[x.dataset.bgt] || x.dataset.bgt; }); }

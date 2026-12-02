@@ -43,13 +43,16 @@
   const myProf = () => ({user_id: ME ? ME.id : "", nick: NICK, ...(MEP || {})});
   const profOf = uid => uid === (ME && ME.id) ? myProf() : (FR && FR.profiles.find(x => x.user_id === uid)) || {user_id: uid, nick: "?"};
   const avaStack = (uids, max = 5) => `<span class="ava-stack">${uids.slice(0, max).map(u => avaHTML(profOf(u), "sm")).join("")}${uids.length > max ? `<span class="more">+${uids.length - max}</span>` : ""}</span>`;
-  function avaSheet(first){
+  // draft = {prof, done(st), file} — из редактора оформления: ничего не уходит в базу, файлы остаются blob-ссылками
+  function avaSheet(first, draft){
     return new Promise(res => {
-      let st = {avatar: (MEP && MEP.avatar) || null, ava_animal: (MEP && MEP.ava_animal) || null, ava_color: (MEP && MEP.ava_color) || AVA_COLORS[Math.floor(Math.random() * AVA_COLORS.length)]}, file = null;
+      const M = draft ? {...(MEP || {}), ...draft.prof} : MEP, me = () => ({...myProf(), ...(draft ? draft.prof : {})});
+      const put = draft ? async b => ({id: URL.createObjectURL(b)}) : (b, o) => assets.upload(b, o);
+      let st = {avatar: (M && M.avatar) || null, ava_animal: (M && M.ava_animal) || null, ava_color: (M && M.ava_color) || AVA_COLORS[Math.floor(Math.random() * AVA_COLORS.length)]}, file = null;
       // 6.1: форма в профиле и два кадра — большой для профиля, маленький квадрат для остального сайта
-      const c0 = (MEP && MEP.ava_cfg) || {}; let gifFile = null, gifUrl = null, gifRm = false, cfg = {shape: c0.shape || "square", box: avaBox(c0), ...(c0.gif ? {gif: c0.gif} : {}), gp: {x: 50, y: 50, s: 1, ...(c0.gp || {})}, big: {x: 50, y: 50, s: 1, ...(c0.big || {})}, sm: {x: 50, y: 50, s: 1, ...(c0.sm || {})}}, smMoved = false, fileUrl = null;
-      const fullSrc = () => file ? fileUrl : MEP && MEP.avatar_full && st.avatar ? publicUrl(MEP.avatar_full) : st.avatar ? publicUrl(st.avatar) : null;
-      const prevP = () => ({...myProf(), ...st, avatar: file ? null : st.avatar});
+      const c0 = (M && M.ava_cfg) || {}; let gifFile = null, gifUrl = null, gifRm = false, cfg = {shape: c0.shape || "square", box: avaBox(c0), ...(c0.gif ? {gif: c0.gif} : {}), gp: {x: 50, y: 50, s: 1, ...(c0.gp || {})}, big: {x: 50, y: 50, s: 1, ...(c0.big || {})}, sm: {x: 50, y: 50, s: 1, ...(c0.sm || {})}}, smMoved = false, fileUrl = null;
+      const fullSrc = () => file ? fileUrl : M && M.avatar_full && st.avatar ? publicUrl(M.avatar_full) : st.avatar ? publicUrl(st.avatar) : null;
+      const prevP = () => ({...me(), ...st, avatar: file ? null : st.avatar});
       const s = openSheet(`<h3>${first ? "Выбери аватарку" : "Аватар"}</h3><p class="sub">Видна друзьям в ленте, в профиле, у релизов и в совместной рулетке. Фото можно перетащить сюда или вставить через Ctrl+V.</p>
         <p class="sub">Можно поставить два файла: <b>фото</b> — для телефона и мелких мест, и <b>GIF</b> — он играет на компе в профиле и в крупных аватарках. Если загрузить только GIF, для телефона возьмётся его первый кадр.</p>
         <div class="av-prev" id="avPrev"></div><div id="v6Ava"></div>
@@ -57,17 +60,17 @@
         <div class="acts"><label class="ib" for="avG">GIF для компа</label><input type="file" id="avG" accept="image/gif,image/webp,image/apng" hidden><button class="ib" id="avGRm" hidden>Убрать GIF</button></div>
         <div class="av-lb">Или зверь</div><div class="av-grid" id="avA"></div>
         <div class="av-lb">Цвет фона</div><div class="av-cols" id="avC">${AVA_COLORS.map(c => `<button style="background:${c}" data-c="${c}" aria-label="Цвет"></button>`).join("")}</div>
-        <div class="acts" style="margin-top:18px"><button class="ib blue" id="avOk">${first ? "Готово" : "Сохранить"}</button><button class="ib" id="avNo">${first ? "Пропустить" : "Отмена"}</button></div>`, {onClose: () => res(null)});
+        <div class="acts" style="margin-top:18px"><button class="ib blue" id="avOk">${draft ? "Примерить" : first ? "Готово" : "Сохранить"}</button><button class="ib" id="avNo">${first ? "Пропустить" : "Отмена"}</button></div>`, {onClose: () => res(null)});
       const q = sel => s.el.querySelector(sel);
       const gifSrc = () => gifFile ? gifUrl : cfg.gif && !gifRm ? publicUrl(cfg.gif) : null;
       const draw = () => {
         const gs = gifSrc(), still = file ? `<span class="fr-ava" style="background:${st.ava_color}"><img alt="" src="${URL.createObjectURL(file)}"></span>` : avaHTML(prevP());
         q("#avPrev").innerHTML = gs ? `<div class="av-two"><div>${still}<small>Телефон</small></div><div><span class="fr-ava" style="background:${st.ava_color}"><img alt="" src="${gs}"></span><small>Комп (GIF)</small></div></div>` : still;
         q("#avGRm").hidden = !gs;
-        q("#avA").innerHTML = [["", "Буква"], ...Object.entries(ANIMALS).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button data-a="${k}" title="${l}" aria-pressed="${!file && !st.avatar && (st.ava_animal || "") === k}">${avaHTML({...myProf(), avatar: null, ava_animal: k || null, ava_color: st.ava_color})}</button>`).join("");
+        q("#avA").innerHTML = [["", "Буква"], ...Object.entries(ANIMALS).map(([k, v]) => [k, v[0]])].map(([k, l]) => `<button data-a="${k}" title="${l}" aria-pressed="${!file && !st.avatar && (st.ava_animal || "") === k}">${avaHTML({...me(), avatar: null, ava_animal: k || null, ava_color: st.ava_color})}</button>`).join("");
         q("#avC").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.c === st.ava_color));
         q("#avRm").hidden = !(st.avatar || file);
-        const src = fullSrc(), canSm = !!(file || (MEP && MEP.avatar_full && st.avatar));
+        const src = fullSrc(), canSm = !!(file || (M && M.avatar_full && st.avatar));
         const bx = cfg.box, frS = cfg.shape === "free" ? ` style="width:${Math.round(150 * Math.min(1, bx.w / bx.h))}px;height:${Math.round(150 * Math.min(1, bx.h / bx.w))}px;border-radius:${bx.r}%"` : "";
         q("#v6Ava").innerHTML = `<div class="av-lb">Форма в профиле</div><div class="v6-shp e7-shp">${[["square", "Квадрат"], ["round", "Скруглённый"], ["circle", "Круг"], ["portrait", "Прямоугольник"], ["free", "Своя"]].map(([k, l]) => `<button type="button" data-shp="${k}" aria-pressed="${cfg.shape === k}"><i class="v6-si ${k}"></i>${l}</button>`).join("")}</div>
           <div class="e7-asz"><div class="e7-asz-st" id="avBoxSt"><div class="e7-asz-b" id="avBox" style="width:${bx.w}px;height:${bx.h}px;border-radius:${cfg.shape === "free" ? bx.r : {square: 6, round: 22, circle: 50, portrait: 6}[cfg.shape] || 6}%;background:${st.ava_color}">${src ? `<img alt="" src="${src}" draggable="false">` : ""}<i class="e7-h e7-hbr" data-avh="size" title="Тяни — размер"></i><i class="e7-h e7-htr" data-avh="rad" title="Тяни — скругление"></i></div></div>
@@ -117,35 +120,37 @@
       q("#avOk").onclick = async () => {
         const btn = q("#avOk"); btn.disabled = true; btn.textContent = "Сохраняю…";
         try {
-          if (file){ st.avatar = await squareUpload(file, cfg.sm); st.avatar_full = await fullUpload(file); }
-          else if (smMoved && MEP && MEP.avatar_full && st.avatar){ try { st.avatar = await squareUpload(publicUrl(MEP.avatar_full), cfg.sm); } catch(err){ logErr("кадр аватарки", err); toast("Кадр для сайта не обновился — загрузи фото заново"); } }
+          if (file){ st.avatar = await squareUpload(file, cfg.sm, put); st.avatar_full = await fullUpload(file, put); }
+          else if (smMoved && M && M.avatar_full && st.avatar){ try { st.avatar = await squareUpload(publicUrl(M.avatar_full), cfg.sm, put); } catch(err){ logErr("кадр аватарки", err); toast("Кадр для сайта не обновился — загрузи фото заново"); } }
           if (!st.avatar) st.avatar_full = null;
-          if (gifFile) cfg.gif = (await assets.upload(gifFile, {type: gifFile.type || "image/gif"})).id; else if (gifRm) delete cfg.gif;
+          if (gifFile) cfg.gif = (await put(gifFile, {type: gifFile.type || "image/gif"})).id; else if (gifRm) delete cfg.gif;
           if (!st.avatar) delete cfg.gif;
           st.ava_cfg = cfg.shape === "free" ? cfg : (({box, ...r}) => r)(cfg);
-          if (await saveProf(st)){ toast("Аватар обновлён"); res(st); s.close(); }
+          if (draft){ draft.done(st); res(st); s.close(); }
+          else if (await saveProf(st)){ toast("Аватар обновлён"); res(st); s.close(); }
         } catch(e){ toast("Не получилось загрузить фото"); }
-        btn.disabled = false; btn.textContent = first ? "Готово" : "Сохранить";
+        btn.disabled = false; btn.textContent = draft ? "Примерить" : first ? "Готово" : "Сохранить";
       };
       draw();
+      if (draft && draft.file) takeAva(draft.file);
     });
   }
-  async function squareUpload(file, pos){
+  async function squareUpload(file, pos, put = (b, o) => assets.upload(b, o)){
     const img = await new Promise((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = no; i.src = file instanceof Blob ? URL.createObjectURL(file) : file; });
     const S = 320, c = document.createElement("canvas"); c.width = c.height = S;
     const p = {x: 50, y: 50, s: 1, ...(pos || {})}, iw = img.naturalWidth, ih = img.naturalHeight, k = Math.max(S / iw, S / ih), dw = iw * k, dh = ih * k;
     const ox = (S - dw) * p.x / 100, oy = (S - dh) * p.y / 100, cx = S * p.x / 100, cy = S * p.y / 100, x = c.getContext("2d"); x.imageSmoothingQuality = "high";
     x.drawImage(img, cx + (ox - cx) * p.s, cy + (oy - cy) * p.s, dw * p.s, dh * p.s); // 6.1: кадр, выбранный вручную (как у обложек)
     const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", .88));
-    return (await assets.upload(blob, {type: "image/jpeg"})).id;
+    return (await put(blob, {type: "image/jpeg"})).id;
   }
   // 6.1: большая копия аватарки для профиля (до 1200 px по длинной стороне)
-  async function fullUpload(file){
+  async function fullUpload(file, put = (b, o) => assets.upload(b, o)){
     const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
     const k = Math.min(1, 1200 / Math.max(img.naturalWidth, img.naturalHeight)), c = document.createElement("canvas"); c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
     c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
     const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", .9));
-    return (await assets.upload(blob, {type: "image/jpeg"})).id;
+    return (await put(blob, {type: "image/jpeg"})).id;
   }
   async function saveProf(patch){
     const row = {user_id: ME.id, nick: NICK, ...patch};
@@ -493,7 +498,7 @@
       throw err;
     } finally { sg.done(); }
   }
-  const publicUrl = path => viaPx(`${SB_BASE}/storage/v1/object/public/media/${String(path).split("/").map(encodeURIComponent).join("/")}`);
+  const publicUrl = path => /^blob:/.test(String(path)) ? String(path) : viaPx(`${SB_BASE}/storage/v1/object/public/media/${String(path).split("/").map(encodeURIComponent).join("/")}`);
   function makeBackend(sb, uid){
     const map = new Map(), upd = new Map(), listeners = []; let loaded = false;
     // 7.29: _upd — время правки строки в базе. Друзья считают очки по нему, значит и свои считаем так же, иначе у тебя и у друга выходили разные цифры
@@ -617,7 +622,7 @@
 
   async function start(user){
     ME = user; flushErr();
-    SB.rpc("is_nexus_admin").then(r => { IS_ADMIN = !!r && r.data === true; if (IS_ADMIN && route === "more") render(); }, e => logErr("проверка админа", e));
+    SB.rpc("is_nexus_admin").then(r => { IS_ADMIN = !!r && r.data === true; if (IS_ADMIN && (route === "more" || route === "home")) render(); }, e => logErr("проверка админа", e));
     let {data: prof, error: pe} = await SB.from("profiles").select("nick,avatar,ava_animal,ava_color,birthday,pid,bg,bg_m,bg_dim,work,cosm,avatar_full,ava_cfg").eq("user_id", user.id).maybeSingle();
     if (pe) ({data: prof, error: pe} = await SB.from("profiles").select("nick,avatar,ava_animal,ava_color,birthday,pid,bg,bg_m,bg_dim,work").eq("user_id", user.id).maybeSingle());
     if (pe) ({data: prof, error: pe} = await SB.from("profiles").select("nick,avatar,ava_animal,ava_color,birthday,pid,bg,bg_m,bg_dim").eq("user_id", user.id).maybeSingle());

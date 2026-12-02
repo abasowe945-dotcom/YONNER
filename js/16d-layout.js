@@ -67,7 +67,7 @@
     return `<div class="pf-card ly-lst">${rows.map(([l, n, h]) => h ? `<a href="${h}"><span>${l}</span><b>${n}</b></a>` : `<div><span>${l}</span><b>${n}</b></div>`).join("")}</div>`;
   }
   function lyCols(p, mine, parts, legacy){
-    const ed = lyEditing(mine); let c = lyCfg(p);
+    const ed = lyEditing(mine) && (!LY_ED.ed7 || LY_ED.ed7 === "lay"); let c = lyCfg(p); // в редакторе ручки блоков — только на полке «Раскладка»
     if (!c && !ed) return {html: legacy, cls: ""};
     if (!c) c = lyNorm(LY_PRESET.launcher());
     const body = k => k === "track" ? lyTrackHTML(p, mine, ed) : k === "cnt" ? lyCntHTML(p, mine) : k === "lvl" ? lyLvlHTML(p, mine) : k === "lst" ? lyLstHTML(p, mine) : parts[k] || "";
@@ -94,8 +94,12 @@
     if (!x.grad && !m && !x.pat && !layers.length) return "";
     const dim = Math.max(0, Math.min(90, +x.dim || 0)) / 100, pop = Math.max(5, Math.min(100, +x.pop || 35)) / 100, ps = Math.max(8, Math.min(120, +x.ps || 28));
     const isV = m && /\.(mp4|webm|mov)$/i.test(String(m.id || "")) || (m && m.v);
+    // 7.41: кадр картинки или видео на весь фон (масштаб и сдвиг)
+    const num = (v, a, b, d) => Number.isFinite(+v) && v != null && v !== "" ? Math.max(a, Math.min(b, +v)) : d;
+    const mx = num(m && m.x, 0, 100, 50), my = num(m && m.y, 0, 100, 50), ms = num(m && m.s, 1, 3, 1);
+    const crop = m && (m.x != null || m.y != null || ms > 1) ? `background-position:${mx}% ${my}%;object-position:${mx}% ${my}%;${ms > 1 ? `transform:scale(${ms});transform-origin:${mx}% ${my}%;` : ""}` : "";
     return `<div class="lyx" aria-hidden="true">${x.grad ? `<i class="lyx-g" style="background:${lyGrad(x)}"></i>` : ""}
-      ${m && m.id ? (isV && m.pst && typeof bgLite === "function" && bgLite() ? `<i class="lyx-m" style="background-image:url('${esc(lyMedia(m.pst))}')"></i>` : isV ? `<video class="lyx-m" src="${esc(lyMedia(m.id))}"${m.pst ? ` poster="${esc(lyMedia(m.pst))}"` : ""} autoplay muted loop playsinline preload="metadata"></video>` : `<i class="lyx-m" style="background-image:url('${esc(lyMedia(m.id))}');${m.blur ? `filter:blur(${+m.blur}px);inset:-${+m.blur * 2}px;` : ""}"></i>`) : ""}
+      ${m && m.id ? (isV && m.pst && typeof bgLite === "function" && bgLite() ? `<i class="lyx-m" style="background-image:url('${esc(lyMedia(m.pst))}');${crop}"></i>` : isV ? `<video class="lyx-m" src="${esc(lyMedia(m.id))}"${m.pst ? ` poster="${esc(lyMedia(m.pst))}"` : ""} autoplay muted loop playsinline preload="metadata" style="${crop}"></video>` : `<i class="lyx-m" style="background-image:url('${esc(lyMedia(m.id))}');${m.blur ? `filter:blur(${+m.blur}px);inset:-${+m.blur * 2}px;` : ""}${crop}"></i>`) : ""}
       ${x.pat ? `<i class="lyx-p pat-${esc(x.pat)}" style="opacity:${pop};--ps:${ps}px;--pc:${lyCol(x.pc) || "#ffffff"}"></i>` : ""}
       ${layers.map((l, i) => `<img class="lyx-l" alt="" src="${esc(lyMedia(l.img))}" data-dp="${Math.max(-1, Math.min(1, +l.d || (i + 1) * .25))}" style="--ly:${Math.max(-40, Math.min(140, +l.y || 0))}%;--lx:${Math.max(-40, Math.min(140, +l.x || 50))}%;--lw:${Math.max(10, Math.min(160, +l.w || 60))}%;${l.o != null ? `opacity:${Math.max(.05, Math.min(1, +l.o))};` : ""}" draggable="false">`).join("")}
       ${dim ? `<i class="lyx-d" style="opacity:${dim}"></i>` : ""}</div>`;
@@ -108,8 +112,9 @@
     if (typeof stAfter === "function") stAfter(p, mine);
     if (document.querySelector(".lyx-l")) lyParallax();
     document.body.classList.toggle("has-lyx", !!document.querySelector(".lyx"));
-    document.body.classList.toggle("ly-editing", lyEditing(mine));
+    document.body.classList.toggle("ly-editing", lyEditing(mine) && !LY_ED.ed7);
     document.querySelectorAll(".lyx video, .d7-hb video").forEach(v => { if (!v.paused) return; v.muted = true; const r = v.play(); if (r && r.catch) r.catch(() => { /* ожидаемо: браузер не дал автозапуск */ }); });
+    if (typeof e9After === "function") e9After(mine);
   }
   // ---- нижняя панель режима правки
   // 7.12: панель конструктора — вкладки, схемы раскладок, инструменты с подписями, сворачивается
@@ -135,7 +140,7 @@
   const LY_THEMES = [["stgal", "people", "Темы друзей", "посмотри и примерь чужое оформление"], ["stsave", "pin", "Сохранить как тему", "запомнить этот вид, чтобы вернуться или поделиться"]];
   const lyTile = ([k, ic, t, d]) => `<button type="button" class="lyb-tl" data-${k}="1"><span class="lyb-ic">${ICON[ic] || ""}</span><span class="lyb-tx"><b>${t}</b><small>${d}</small></span></button>`;
   function lyBar(mine){
-    if (!lyEditing(mine)) return "";
+    if (!lyEditing(mine) || LY_ED.ed7) return ""; // у нового редактора своя панель
     const c = lyNorm(LY_ED.grid) || lyNorm(LY_PRESET.launcher()), cur = LY_LAYS.find(l => l[0] === c.lay);
     const tabs = [["lay", "Раскладка"], ["look", "Оформление"], ["th", "Темы"], ["help", "Подсказки"]];
     let body = "";

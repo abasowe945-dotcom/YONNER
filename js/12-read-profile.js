@@ -23,7 +23,7 @@
   // ================= 2.3: шапка — звук и фон раздела =================
   function syncSnd(){ const b = $("sndBtn"); if (!b) return; b.innerHTML = SND.on ? ICON.sound : ICON.mute; b.classList.toggle("off", !SND.on); b.title = SND.on ? "Выключить звуки" : "Включить звуки"; }
   $("sndBtn").onclick = () => { SND.set(!SND.on); syncSnd(); toast(SND.on ? "Звуки включены" : "Звуки выключены"); if (route === "more") renderMore(); };
-  $("bgBtn").onclick = () => { if (!ME){ toast("Сначала войди"); return; } if (route === "home"){ pfBgSheet(); return; } const tab = (ROUTES[route] || ROUTES.home).tab; bgSheet(tab); };
+  $("bgBtn").onclick = () => { if (!ME){ toast("Сначала войди"); return; } if (route === "home"){ if (ed7On()) e9Open("look", "bg"); else pfBgSheet(); return; } const tab = (ROUTES[route] || ROUTES.home).tab; bgSheet(tab); };
   syncSnd();
 
   // ================= 2.3: главная — твой профиль =================
@@ -697,6 +697,7 @@
     const p0 = mine ? myProf() : FR.profiles.find(x => x.user_id === uid);
     if (!p0){ box.innerHTML = `<div class="a-empty" style="margin:40px 16px"><b>Такого человека нет</b>Может, он удалил аккаунт.</div>`; return; }
     const fp = FR && FR.profiles.find(x => x.user_id === (mine ? ME.id : uid)), p = mine ? {...(fp || {}), ...p0} : p0;
+    if (mine && typeof ED7 !== "undefined" && ED7) Object.assign(p, ED7.prof); // черновик редактора: аватарка и фон страницы
     const its = mine ? MYITEMS : frItems(uid), rds = mine ? (READS || []) : frReads(uid);
     const g = its.filter(isGame), k = its.filter(i => !isGame(i));
     const card = (it, sub, cls = "") => `<button class="pf-c${cls}" ${mine ? `data-id="${esc(it.id)}"` : `data-fi="${esc(uid + "/" + it.id)}"`}>${posterHTML(it, {tgt: false})}<span class="ti">${esc(it.title)}</span>${sub ? `<small>${sub}</small>` : ""}</button>`;
@@ -747,7 +748,7 @@
     const nk = p.nick || NICK, nl = [...nk].length;
     const head = `<section class="pf-head d7${HD ? " has-hb hb-" + HD.h : ""}${typeof lyHeadCls === "function" ? lyHeadCls(p) : ""}">
         ${HD ? `<div class="d7-hb" aria-hidden="true">${csHdrIn(HD)}</div><div class="d7-dim" style="--dim:${HD.dim / 100}"></div>` : ""}
-        <div class="pf-acts">${mine ? `<button class="pf-btn ly-eb" type="button" data-lyedit="1" title="Двигать блоки, менять раскладку, шапку и фон прямо здесь">${ICON.drag}<span>Конструктор</span></button><button class="pf-btn v6-cs-b" type="button" data-cosm="1">${ICON.palette || ICON.edit}<span>Оформление</span></button><button class="pf-btn ic" type="button" data-pfbg="1" title="Фон профиля" aria-label="Фон профиля">${ICON.wall}</button><button class="pf-btn ic" type="button" data-profile="1" title="Редактировать профиль" aria-label="Редактировать профиль">${ICON.edit}</button>${vacHas(ME.id) ? `<button class="pf-btn ic" type="button" data-vacof="${esc(ME.id)}" title="Отпуск" aria-label="Отпуск">${VC_I.palm}</button>` : ""}`
+        <div class="pf-acts">${mine ? `${ed7On() ? `<button class="pf-btn v6-cs-b" type="button" data-e9open="look">${ICON.palette || ICON.edit}<span>Оформление</span></button>` : `<button class="pf-btn ly-eb" type="button" data-lyedit="1" title="Двигать блоки, менять раскладку, шапку и фон прямо здесь">${ICON.drag}<span>Конструктор</span></button><button class="pf-btn v6-cs-b" type="button" data-cosm="1">${ICON.palette || ICON.edit}<span>Оформление</span></button><button class="pf-btn ic" type="button" data-pfbg="1" title="Фон профиля" aria-label="Фон профиля">${ICON.wall}</button>`}<button class="pf-btn ic" type="button" data-profile="1" title="Редактировать профиль" aria-label="Редактировать профиль">${ICON.edit}</button>${vacHas(ME.id) ? `<button class="pf-btn ic" type="button" data-vacof="${esc(ME.id)}" title="Отпуск" aria-label="Отпуск">${VC_I.palm}</button>` : ""}`
           : `<a class="pf-btn" href="#fv:${esc(uid)}:games">${ICON.games}<span>Полка игр</span></a><a class="pf-btn" href="#fv:${esc(uid)}:kino">${ICON.kino}<span>Полка кино</span></a>${vacHas(uid) ? `<button class="pf-btn ic" type="button" data-vacof="${esc(uid)}" title="Отпуск" aria-label="Отпуск">${VC_I.palm}</button>` : ""}`}</div>
         <div class="d7-top">
           <div class="pf-ava v6s-${avaShape(p)}${csOf(p).frame ? " has-frame" : ""}" style="${avaBoxStyle(p)}">${avaBigHTML(p)}${csFrameHTML(p)}${mine ? `<button type="button" class="e7-avb" data-avaedit="1" title="Сменить аватарку" aria-label="Сменить аватарку">${ICON.img}</button>` : ""}</div>
@@ -802,7 +803,7 @@
   }
 
   // 7.29: кнопка смены аватарки прямо на аватарке (в профиле и в шапке сайта)
-  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-avaedit]"); if (!b || !ME) return; e.preventDefault(); e.stopPropagation(); avaSheet(false).then(st => { if (st) render(); }); }, true);
+  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-avaedit]"); if (!b || !ME) return; e.preventDefault(); e.stopPropagation(); if (ed7On() && b.closest("#aMain .pf")){ e9Open("me", "ava"); return; } avaSheet(false).then(st => { if (st) render(); }); }, true);
   // выбор любимых и «сейчас играю» из своей полки
   function pfPick(key){
     const [kind, flag] = key.split(":");
@@ -831,16 +832,18 @@
   }
 
   // фон профиля: видят все, кто заходит в профиль. Два кадра из одной картинки — для компа и для телефона, каждый двигается и масштабируется отдельно
-  function pfBgSheet(){
+  // draft = {prof, done(patch), file} — из редактора оформления: кадры остаются blob-ссылками, в базу ничего не пишется
+  function pfBgSheet(draft){
     if (!assets){ toast("Сначала войди"); return; }
-    const cur = myProf();
+    const cur = {...myProf(), ...(draft ? draft.prof : {})};
+    const put = draft ? async b => ({id: URL.createObjectURL(b)}) : (b, o) => assets.upload(b, o);
     let img = null, remove = false, dim = cur.bg_dim ?? 45, dirtyD = false, dirtyM = false;
     const V = {d: {s: 1, x: 0, y: 0}, m: {s: 1, x: 0, y: 0}};
     const s = openSheet(`<h3>Фон профиля</h3><p class="sub">Его увидят все, кто откроет твой профиль. Перетащи картинку в рамку, нажми Ctrl+V или выбери файл. Кадр для компа и для телефона настраиваются отдельно: тяни мышкой или пальцем, колёсиком или щипком — масштаб.</p>
       <div class="pfb-wrap"><div class="pfb-col"><div class="pfb-fr" id="pfbF" data-k="d" tabindex="0" aria-label="Кадр для компа"><img alt="" draggable="false"><div class="pfb-dim"></div><div class="pfb-ui"><span>${avaHTML(cur, "md")}</span><b>${esc(NICK)}</b></div><span class="pfb-hint">Нажми или перетащи картинку</span></div><small class="pfb-l">На компе</small></div>
         <div class="pfb-col"><div class="pfb-fr ph" id="pfbM" data-k="m" tabindex="0" aria-label="Кадр для телефона"><img alt="" draggable="false"><div class="pfb-dim"></div></div><small class="pfb-l">На телефоне</small></div></div>
       <div class="pfb-ctl"><label>Масштаб · комп<input type="range" data-z="d" min="1" max="3" step="0.01" value="1" class="pfb-rng"></label><label>Масштаб · телефон<input type="range" data-z="m" min="1" max="4" step="0.01" value="1" class="pfb-rng"></label><label>Затемнение<input type="range" id="pfbDm" min="0" max="85" step="5" value="${dim}" class="pfb-rng"></label></div>
-      <div class="acts" style="margin-top:14px"><button class="ib blue" id="pfbOk">Сохранить</button><button class="ib" id="pfbPick">Выбрать файл</button>${cur.bg ? `<button class="ib red" id="pfbDel">Убрать фон</button>` : ""}<button class="ib" id="pfbNo">Отмена</button></div>`, {wide: true});
+      <div class="acts" style="margin-top:14px"><button class="ib blue" id="pfbOk">${draft ? "Примерить" : "Сохранить"}</button><button class="ib" id="pfbPick">Выбрать файл</button>${cur.bg ? `<button class="ib red" id="pfbDel">Убрать фон</button>` : ""}<button class="ib" id="pfbNo">Отмена</button></div>`, {wide: true});
     const q = x => s.el.querySelector(x), FR_ = {d: q("#pfbF"), m: q("#pfbM")}, MAX = {d: 3, m: 4};
     const geo = k => { const F = FR_[k], v = V[k], W = F.clientWidth, H = F.clientHeight, iw = img.naturalWidth, ih = img.naturalHeight, base = Math.max(W / iw, H / ih), w = iw * base * v.s, h = ih * base * v.s;
       const mx = (w - W) / 2, my = (h - H) / 2; v.x = Math.max(-mx, Math.min(mx, v.x)); v.y = Math.max(-my, Math.min(my, v.y)); return {W, H, w, h, l: (W - w) / 2 + v.x, t: (H - h) / 2 + v.y}; };
@@ -856,7 +859,7 @@
       i.onerror = () => { if (!fresh) toast("Старый фон не открылся — выбери картинку заново"); }; i.src = src; };
     const take = f => { if (!f || !f.type.startsWith("image/")) return; load(URL.createObjectURL(f), true); };
     const pick = () => { const i = document.createElement("input"); i.type = "file"; i.accept = "image/*"; i.onchange = () => take(i.files[0]); i.click(); };
-    if (cur.bg) load(publicUrl(cur.bg), false);
+    if (draft && draft.file) take(draft.file); else if (cur.bg) load(publicUrl(cur.bg), false);
     const mark = k => { if (k === "d") dirtyD = true; else dirtyM = true; };
     ["d", "m"].forEach(k => { const F = FR_[k], pts = new Map(); let d0 = null;
       F.addEventListener("pointerdown", e => { if (!img || remove){ pick(); return; } F.setPointerCapture(e.pointerId); pts.set(e.pointerId, {x: e.clientX, y: e.clientY}); d0 = null; });
@@ -878,12 +881,13 @@
       try { const patch = {bg_dim: dim};
         if (remove){ patch.bg = null; patch.bg_m = null; }
         else if (img){
-          if (dirtyD) patch.bg = (await assets.upload(await toBlob(crop("d", 1920)), {type: "image/jpeg"})).id;
-          if (dirtyM || (dirtyD && !cur.bg_m)) patch.bg_m = (await assets.upload(await toBlob(crop("m", 780)), {type: "image/jpeg"})).id;
+          if (dirtyD) patch.bg = (await put(await toBlob(crop("d", 1920)), {type: "image/jpeg"})).id;
+          if (dirtyM || (dirtyD && !cur.bg_m)) patch.bg_m = (await put(await toBlob(crop("m", 780)), {type: "image/jpeg"})).id;
         }
-        if (await saveProf(patch)){ s.close(); toast(remove ? "Фон убран" : "Фон профиля сохранён"); }
-        else { b.disabled = false; b.textContent = "Сохранить"; }
-      } catch(err){ toast(err && err.code ? upErr(err) : "Не получилось обрезать картинку — выбери файл заново"); b.disabled = false; b.textContent = "Сохранить"; } };
+        if (draft){ draft.done(patch); s.close(); }
+        else if (await saveProf(patch)){ s.close(); toast(remove ? "Фон убран" : "Фон профиля сохранён"); }
+        else { b.disabled = false; b.textContent = draft ? "Примерить" : "Сохранить"; }
+      } catch(err){ toast(err && err.code ? upErr(err) : "Не получилось обрезать картинку — выбери файл заново"); b.disabled = false; b.textContent = draft ? "Примерить" : "Сохранить"; } };
     draw();
   }
   // тайтл друга — только посмотреть
@@ -922,7 +926,7 @@
   document.addEventListener("click", e => {
     const el = e.target.closest && e.target.closest("[data-pfpick],[data-pfbg],[data-pid],[data-frd]"); if (!el || !ME) return;
     if (el.dataset.pfpick){ e.preventDefault(); pfPick(el.dataset.pfpick); return; }
-    if (el.dataset.pfbg){ pfBgSheet(); return; }
+    if (el.dataset.pfbg){ if (ed7On()) e9Open("look", "bg"); else pfBgSheet(); return; }
     if (el.dataset.frd){ friendReadSheet(el.dataset.frd); return; }
     if (el.dataset.pid){ const t = el.dataset.pid; (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast(`ID ${t} скопирован`), () => toast(`ID: ${t}`)); }
   });
