@@ -71,19 +71,22 @@
       <p class="a-sub">На телефоне — через вставку ссылки. Видео весят по несколько мегабайт: если у друга слабый интернет или включена экономия трафика, вместо видео он увидит картинку-превью.</p></details>`;
   }
 
-  function bgSheet(url0){
+  function bgSheet(url0, opts = {}){
     if (!ME || !SB){ toast("Сначала войди в NEXUS"); return; }
-    const s = openSheet(`<h3>Оформление из Steam</h3><p class="sub">Рамки, анимированные аватары, мини-профили, стартап-видео, фоны и стикеры с <a href="${BG_SITE}" target="_blank" rel="noopener">backgrounds.gallery</a> — по ссылке на предмет.</p>
+    const win = opts.win; // открыто из настроек окошка: ставим не в профиль, а за это окошко
+    const s = openSheet(`<h3>${win ? `Фон для окошка «${esc(opts.name || "")}»` : "Оформление с backgrounds.gallery"}</h3><p class="sub">Рамки, анимированные аватары, мини-профили, стартап-видео, фоны и стикеры с <a href="${BG_SITE}" target="_blank" rel="noopener">backgrounds.gallery</a> — по ссылке на предмет.</p>
       <div class="bgi-row"><label class="v6-fl">Ссылка на предмет<input id="bgiU" inputmode="url" autocomplete="off" placeholder="https://backgrounds.gallery/item/…"></label><button type="button" class="ib" id="bgiPaste">Вставить</button><button type="button" class="ib blue" id="bgiGo">Показать</button></div>
       <div id="bgiP"></div>${bgTutHTML(!url0)}`, {wide: true});
     const q = x => s.el.querySelector(x), inp = q("#bgiU"), box = q("#bgiP");
     let cur = null, busy = false;
+    // для окошка берём тот же файл, что и для фона профиля или шапки
+    const winBtn = targets => { const t = ["bg", "header"].find(x => targets.includes(x)); return t ? `<button type="button" class="ib blue" data-bgt="${t}">Поставить в это окошко</button>` : `<p class="bgi-err">Это не картинка для фона. Возьми фон, мини-профиль или стартап-видео.</p>`; };
     const show = async () => { const u = inp.value.trim(); if (!u) return;
       if (!bgUrlOk(u)){ box.innerHTML = `<p class="bgi-err">Это не ссылка на предмет с backgrounds.gallery. Нужна вида <code>backgrounds.gallery/item/…</code>, <code>…/animated/…</code> или <code>…/backgrounds/…</code></p>`; return; }
       box.innerHTML = `<p class="a-sub">Ищу предмет в Steam…</p>`; cur = null;
       try { const info = await bgCall({url: u, action: "preview"}); cur = {url: u, info};
         box.innerHTML = `<div class="bgi-card"><div class="bgi-pv${info.type === "frame" || info.type === "sticker" || info.type === "avatar" ? " sq" : ""}">${bgPrevHTML(info)}</div><div class="bgi-i"><small>${esc(BG_TYPE[info.type] || "Предмет")}${info.animated ? " · анимированный" : ""}</small><b>${esc(info.title || "Без названия")}</b>
-          <div class="bgi-acts">${(info.targets || []).map(t => `<button type="button" class="ib blue" data-bgt="${esc(t)}">${esc(BG_TGT[t] || t)}</button>`).join("")}</div><p class="a-sub" id="bgiS"></p></div></div>`;
+          <div class="bgi-acts">${win ? winBtn(info.targets || []) : (info.targets || []).map(t => `<button type="button" class="ib blue" data-bgt="${esc(t)}">${esc(BG_TGT[t] || t)}</button>`).join("")}</div><p class="a-sub" id="bgiS"></p></div></div>`;
       } catch(e){ box.innerHTML = `<p class="bgi-err">Не получилось: ${esc(e.message)}</p>`; if (!/не найден|нельзя|ссылк|предмет/i.test(e.message)) logErr("импорт из Steam: превью", e); } };
     q("#bgiGo").onclick = show;
     inp.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); show(); } });
@@ -93,10 +96,10 @@
       const t = b.dataset.bgt, st = q("#bgiS"); box.querySelectorAll("[data-bgt]").forEach(x => x.disabled = true); b.textContent = "Ставлю…";
       if (st) st.textContent = cur.info.files && (cur.info.files.mp4 || cur.info.files.webm) ? "Качаю видео — это до минуты" : "Качаю файл…";
       try { const r = await bgCall({url: cur.url, action: "import", target: t});
-        if (await bgApply(r)){ toast(typeof ED7 !== "undefined" && ED7 ? "Примерил. Нравится — «Применить»" : BG_DONE[t] || "Готово"); s.close(); if (route !== "home") go("home"); else render(); }
+        if (win ? await e9WinImport(win, r) : await bgApply(r)){ toast(typeof ED7 !== "undefined" && ED7 ? "Примерил. Нравится — «Применить»" : BG_DONE[t] || "Готово"); s.close(); if (route !== "home") go("home"); else render(); if (win) e9BbShow(true); }
         else throw new Error("профиль не сохранился");
       } catch(err){ if (st) st.textContent = "Не получилось: " + err.message; logErr("импорт из Steam: " + t, err);
-        box.querySelectorAll("[data-bgt]").forEach(x => { x.disabled = false; x.textContent = BG_TGT[x.dataset.bgt] || x.dataset.bgt; }); }
+        box.querySelectorAll("[data-bgt]").forEach(x => { x.disabled = false; x.textContent = win ? "Поставить в это окошко" : BG_TGT[x.dataset.bgt] || x.dataset.bgt; }); }
       busy = false; });
     if (url0){ inp.value = url0; show(); } else setTimeout(() => inp.focus(), 300);
     return s;
@@ -104,7 +107,7 @@
 
   // «Мои стикеры» / «Мои фоны» — сетка миниатюр для окон стикера и фона в конструкторе
   function bgLibHTML(kind){ const L = bgLib()[kind];
-    const more = `<button type="button" class="ib" data-bgopen="1">Ещё из Steam</button>`;
+    const more = `<button type="button" class="ib" data-bgopen="1">Ещё с backgrounds.gallery</button>`;
     if (!L.length) return `<div class="cs-sr bgl"><b>${kind === "stk" ? "Мои стикеры" : "Мои фоны"}</b><small>Пусто. Добавь с backgrounds.gallery — они будут лежать здесь.</small><div class="cs-acs">${more}</div></div>`;
     return `<div class="cs-sr bgl"><b>${kind === "stk" ? "Мои стикеры" : "Мои фоны"}</b><div class="bgl-g">${L.map((x, i) => kind === "stk"
       ? `<button type="button" class="bgl-c" data-bgl="${i}" title="${esc(x.t || "")}"><img alt="" loading="lazy" src="${esc(publicUrl(x.img))}"></button>`

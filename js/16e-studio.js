@@ -1,7 +1,7 @@
   // ================= 7.31: студия профиля — фон блоков, стикеры, палитра, ник, звук, свои темы, галерея =================
   // Всё лежит в profiles.cosm: bb — фон блоков, stk — стикеры, pal — палитра, nk — ник, snd — звук, saved — сохранённые темы.
   // Рисуется поверх уже готового профиля (stAfter), поэтому старый профиль без этих настроек выглядит как раньше.
-  const ST_LOOK = ["theme", "sty", "pal", "nk", "bgx", "grid", "bb", "stk", "fx", "frame", "txt", "hdr"]; // что входит в «тему»
+  const ST_LOOK = ["theme", "sty", "win", "pal", "nk", "bgx", "grid", "bb", "stk", "fx", "frame", "txt", "hdr"]; // что входит в «тему»
   const ST_CS = ["theme", "sty", "fx", "frame", "txt", "hdr"]; // эти рисует «Оформление», их показываем через CS_PREV
   const stCol = c => /^#[0-9a-f]{6}$/i.test(c || "") ? c : "";
   const stMed = id => id ? (String(id).startsWith("blob:") ? id : publicUrl(id)) : "";
@@ -43,18 +43,8 @@
       [["--nkc", nk.c], ["--nks", nk.s], ["--nksh", nk.sh]].forEach(([k, v]) => { if (stCol(v)) pf.style.setProperty(k, v); else pf.style.removeProperty(k); });
       pf.style.setProperty("--nksw", (Math.max(0, Math.min(6, +nk.sw || 0))) + "px"); pf.style.setProperty("--nkshb", (Math.max(0, Math.min(40, +nk.shb || 0))) + "px");
       pf.classList.toggle("nk-stroke", +nk.sw > 0 && !!stCol(nk.s)); pf.classList.toggle("nk-shadow", !!stCol(nk.sh) && +nk.shb > 0); pf.classList.toggle("nk-col", !!stCol(nk.c)); }
-    // фон отдельных блоков (этажей и карточек): свой слой под содержимым, чтобы размытие и яркость не трогали текст
-    const bb = C.bb && typeof C.bb === "object" ? C.bb : {};
-    pf.querySelectorAll(".ly-b[data-lyk]").forEach(el => { const b = bb[el.dataset.lyk], on = !!(b && (b.img || b.grad));
-      el.classList.toggle("has-bb", on);
-      let box = el.querySelector(":scope>.bb-bg");
-      if (!on){ if (box) box.remove(); el.style.removeProperty("--bbglass"); return; }
-      if (!box){ box = document.createElement("span"); box.className = "bb-bg"; box.setAttribute("aria-hidden", "true"); box.appendChild(document.createElement("i")); el.prepend(box); }
-      const v = stBbVal(b), i = box.firstChild;
-      box.style.background = b.grad ? `linear-gradient(${v.ang}deg,${stCol(b.c1) || "#222222"},${stCol(b.c2) || "#000000"})` : "";
-      box.style.filter = `brightness(${v.br / 100})`;
-      i.style.cssText = b.img ? `inset:${-2 * v.blur}px;background-image:url('${stMed(b.img)}');background-position:${v.x}% ${v.y}%;transform:scale(${v.s});transform-origin:${v.x}% ${v.y}%;${v.blur ? `filter:blur(${v.blur}px)` : ""}` : "";
-      el.style.setProperty("--bbglass", v.glass / 100); });
+    // окошки: свой фон, цвета, шрифты и рамка (16j-windows.js)
+    wnApply(pf, C, mine);
     // стикеры: привязаны к блоку или к шапке, координаты — в процентах блока, поэтому на телефоне встают туда же
     const ed = lyEditing(mine) && (!LY_ED.ed7 || LY_ED.ed7 === "look");
     pf.querySelectorAll(".stk").forEach(s => s.remove());

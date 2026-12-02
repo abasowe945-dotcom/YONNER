@@ -20,7 +20,7 @@
   function scBox(sc, mine){
     const add = mine ? `<button class="pf-add" type="button" data-scadd="${esc(sc.id)}"><i>${ICON.plus}</i><span>Добавить</span></button>` : "";
     const body = sc.entries.length || mine ? railHTML("pf-rail", sc.entries.map((e, i) => scCard(e, i, sc, mine)).join("") + add) : `<div class="pf-empty"><span>Пока пусто</span></div>`;
-    return `<section class="pf-box sc-box"><header><h3>${esc(sc.title)}<small>${sc.entries.length}</small></h3><span class="sc-k">${SC_KIND[sc.kind][0]}</span>${mine ? reordBtn("sc:" + sc.id, sc.entries.length) + `<button class="pf-mini" data-scedit="${esc(sc.id)}">${ICON.edit}Настроить</button>` : ""}</header>${body}</section>`;
+    return `<section class="pf-box sc-box" data-wk="s:sc-${esc(sc.id)}"><header><h3>${esc(sc.title)}<small>${sc.entries.length}</small></h3><span class="sc-k">${SC_KIND[sc.kind][0]}</span>${mine ? reordBtn("sc:" + sc.id, sc.entries.length) + `<button class="pf-mini" data-scedit="${esc(sc.id)}">${ICON.edit}Настроить</button>` : ""}</header>${body}</section>`;
   }
   function scFloor(uid, mine){
     const list = scList(uid);
@@ -430,11 +430,11 @@
     const gl = g.filter(inLib).filter(i => i.tier), kl = k.filter(inLib).filter(i => i.tier);
     const pins = tlAll().filter(x => x.user_id === uid && x.pinned).sort(byAt("updated_at"));
     if (!gl.length && !kl.length && !pins.length && !mine) return "";
-    const box = (title, body, act) => `<section class="pf-box tl-box"><header><h3>${title}</h3>${act || ""}</header>${body}</section>`;
+    const box = (id, title, body, act) => `<section class="pf-box tl-box" data-wk="s:tl-${esc(id)}"><header><h3>${title}</h3>${act || ""}</header>${body}</section>`;
     return `<section class="pf-floor fl-t"><div class="pf-fh"><span class="ic">${ICON.tiers}</span><h2>Тир-листы</h2>${mine ? `<span class="pf-fh-r"><button class="pf-fh-b" data-tmimp="1">${ICON.down}TierMaker</button><button class="pf-fh-b" data-tlnew="1">${ICON.plus}Создать</button></span>` : ""}</div>
-      ${gl.length ? box("Игры", itemTierBoard(gl, true), mine ? `<button class="pf-mini" data-tierq="games">${ICON.edit}Изменить</button>` : "") : ""}
-      ${kl.length ? box("Кино и сериалы", itemTierBoard(kl, true), mine ? `<button class="pf-mini" data-tierq="kino">${ICON.edit}Изменить</button>` : "") : ""}
-      ${pins.map(t => box(esc(t.title), tlBoard(t, true), `<button class="pf-mini" data-tlv="${esc(t.id)}">Открыть</button>`)).join("")}
+      ${gl.length ? box("games", "Игры", itemTierBoard(gl, true), mine ? `<button class="pf-mini" data-tierq="games">${ICON.edit}Изменить</button>` : "") : ""}
+      ${kl.length ? box("kino", "Кино и сериалы", itemTierBoard(kl, true), mine ? `<button class="pf-mini" data-tierq="kino">${ICON.edit}Изменить</button>` : "") : ""}
+      ${pins.map(t => box(t.id, esc(t.title), tlBoard(t, true), `<button class="pf-mini" data-tlv="${esc(t.id)}">Открыть</button>`)).join("")}
       ${!gl.length && !kl.length && !pins.length ? `<div class="pf-empty"><span>Составь тир-лист игр или кино, или свой — на любую тему, с картинками. Можно перенести готовый с TierMaker. Закреплённые видят все.</span><button class="pf-eb" data-tlnew="1">${ICON.plus}Создать</button></div>` : ""}</section>`;
   }
   async function squareImg(file, S = 256){

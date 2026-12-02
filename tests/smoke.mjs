@@ -170,6 +170,41 @@ async function run() {
       return out; });
     for (const [k, t] of [["btn", "нет единой кнопки у владельца"], ["open", "не открылся"], ["tried", "стиль не примерился"], ["cancel", "«Отмена» не вернула профиль"], ["theme", "тема не сохранилась"], ["apply", "«Применить» не сработало"]])
       if (!ed[k]) fails.push("редактор оформления: " + t);
+    // окошки: кнопки «Изменить» на самих окошках, свой фон/шрифт/цвет, фон с backgrounds.gallery, сброс и сохранение
+    const wn = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), q = s => document.querySelector(s), out = {};
+      const tap = async (s, ms = 500) => { const el = q(s); if (!el) throw new Error("нет элемента " + s); el.click(); await w(ms); };
+      const ev = () => q("#aMain .pf .v6-evn"), title = () => (q("#ed7 .e9-win h4") || {}).textContent;
+      document.querySelectorAll(".sh-wrap").forEach(x => x.remove()); sheets.length = 0; location.hash = "#home"; await w(800);
+      await tap('.pf-head [data-e9open]', 700);
+      out.btns = ["ev", "tasks", "games", "head", "s:gfav"].filter(k => !q(`#aMain [data-e9win="${k}"]`)).join(",");
+      await tap('#aMain [data-e9win="ev"]', 700); out.sel = title();
+      await tap('#ed7 [data-e9wp="neon"]');
+      out.color = ev() && getComputedStyle(ev().querySelector("h3")).color;
+      await tap('#ed7 [data-e9wt="text"]');
+      const f = q('#ed7 [data-e9s="win.ev.hf"]'); f.value = "Russo One"; f.dispatchEvent(new Event("change", {bubbles: true})); await w(500);
+      out.font = getComputedStyle(ev().querySelector("h3")).fontFamily;
+      bgSheet("https://backgrounds.gallery/item/730/123-test", {win: "ev", name: "Мероприятия"}); await w(500);
+      const sh = [...document.querySelectorAll(".sh")].pop(); out.gal = [...sh.querySelectorAll("[data-bgt]")].map(b => b.dataset.bgt).join(",");
+      sh.querySelector("[data-bgt]").click(); await w(900);
+      out.galImg = ED7.d.bb.ev && ED7.d.bb.ev.img; out.galVideo = !!q("#aMain .pf .v6-evn.has-bbs > .bb-bg > video");
+      const cv = document.createElement("canvas"); cv.width = 400; cv.height = 200;
+      await e9BbFile(new File([await new Promise(r => cv.toBlob(r, "image/png"))], "a.png", {type: "image/png"})); await w(500);
+      out.file = !!q("#aMain .pf .v6-evn.has-bbs > .bb-bg > i") && !!q('#ed7 [data-e9crop="bb"], #ed7 .e9-win [data-e9t], #ed7 [data-e9r="bb.ev.s"]');
+      await tap('#aMain [data-e9win="s:gfav"]', 700); await tap('#ed7 [data-e9wp="gold"]');
+      out.sub = !!q('#aMain .pf-box[data-wk="s:gfav"].cw-bd') && !q('#aMain .pf-box[data-wk="s:gdone"].cw');
+      await tap('#ed7 [data-e9bb="*"]'); await tap('#ed7 [data-e9wp="term"]');
+      out.all = !!q('#aMain .pf-box[data-wk="s:gdone"].cw-bg') && ED7.d.win.ev.bd === "#ff3cc7" && getComputedStyle(ev().querySelector("h3")).color === out.color;
+      await tap('#ed7 [data-e9bb="ev"]'); await tap('#ed7 [data-e9do="wall"]');
+      out.wall = !ED7.d.win.ev && !!ED7.d.win["*"] && ED7.d.win["*"].bd === "#ff3cc7";
+      await tap('#ed7 [data-e9="undo"]'); out.undo = !!ED7.d.win.ev;
+      await tap('#ed7 [data-e9bb="*"]'); await tap('#ed7 [data-e9do="wresetall"]');
+      out.reset = !q("#aMain .pf .cw") && !q("#aMain .pf .bb-bg");
+      await tap('#ed7 [data-e9bb="ev"]'); await tap('#ed7 [data-e9wp="blood"]'); await tap('#ed7 [data-e9="apply"]', 1200);
+      out.saved = !!(MEP.cosm.win && MEP.cosm.win.ev && MEP.cosm.grid) && !!q("#aMain .pf .v6-evn.cw-bd") && !q("#aMain .e9-wbtn");
+      return out; });
+    if (wn.btns) fails.push("окошки: нет кнопки «Изменить» на " + wn.btns);
+    for (const [k, ok] of [["sel", wn.sel === "Ближайшие мероприятия"], ["color", wn.color === "rgb(125, 249, 255)"], ["font", /Russo One/.test(wn.font)], ["gal", wn.gal === "bg"], ["galImg", wn.galImg === "u/bg_a.mp4"], ["galVideo", wn.galVideo], ["file", wn.file], ["sub", wn.sub], ["all", wn.all], ["wall", wn.wall], ["undo", wn.undo], ["reset", wn.reset], ["saved", wn.saved]])
+      if (!ok) fails.push("окошки: не прошла проверка «" + k + "» " + JSON.stringify(wn));
     errs.forEach(e => fails.push("вошедший: " + e)); await ctx.close(); }
   // 3. друг (не владелец): тот же редактор, но без загрузки своих рамок и стилей; фон раздела — своё окно, а не Steam
   { const sess = {user: {id: UID, email: "t@t.t"}, access_token: "x"};
@@ -194,6 +229,14 @@ async function run() {
     for (const [k, t] of [["btn", "нет единой кнопки оформления"], ["noAdmin", "видна загрузка своих рамок"], ["box", "фон окошка не примерился"], ["cancel", "«Отмена» не убрала фон окошка"], ["secbg", "кнопка фона раздела открыла не то окно"]])
       if (!fr[k]) fails.push("друг: " + t);
     errs.forEach(e => fails.push("не владелец: " + e)); await ctx.close(); }
+  // 4. чужой профиль: настройки окошек друга видны, кнопок редактирования нет
+  { const sess = {user: {id: UID, email: "t@t.t"}, access_token: "x"}, fx = fixtures(1);
+    fx.profiles[1].cosm = {win: {"*": {bg: "#102030", hc: "#ffcc00"}}, bb: {"*": {grad: true, c1: "#220033", c2: "#003344"}}};
+    const {p, ctx, errs} = await page(sess, fx, "look");
+    await p.evaluate(h => { location.hash = h; }, "#user:" + FUID); await p.waitForTimeout(1500);
+    const v = await p.evaluate(() => ({box: !!document.querySelector("#aMain .pf .pf-box.cw-bg.has-bbs > .bb-bg"), btn: !!document.querySelector("#aMain .e9-wbtn")}));
+    if (!v.box || v.btn) fails.push("чужой профиль: окошки друга не оформлены или видны кнопки " + JSON.stringify(v));
+    errs.forEach(e => fails.push("чужой профиль: " + e)); await ctx.close(); }
   await browser.close();
   if (fails.length) { console.error("ПРОВАЛ:\n - " + [...new Set(fails)].join("\n - ")); process.exit(1); }
   console.log("OK: все разделы открылись без ошибок");

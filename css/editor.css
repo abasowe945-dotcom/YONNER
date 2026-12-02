@@ -145,3 +145,23 @@ body.ed7 .toast{z-index:99}
 .e9-to{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 4px}
 .e9-to button{padding:8px 12px;border:2px solid transparent;border-radius:10px;background:rgba(127,127,127,.16);color:inherit;font-weight:600;font-size:13px;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .e9-to button[aria-pressed="true"]{border-color:#0a84ff;background:rgba(10,132,255,.18)}
+
+/* 7.45: настройки окошка и кнопки «Изменить» прямо на окошках */
+.e9-win{display:flex;flex-direction:column;gap:10px;margin-top:4px;padding-top:12px;border-top:1px solid var(--e9-line)}
+#ed7 .e9-win h4{margin:0;font:800 15px/1.25 Manrope,system-ui,sans-serif;color:var(--e9-text)}
+.e9-tabs{display:flex;gap:2px;padding:3px;border-radius:11px;background:var(--e9-card2)}
+#ed7 .e9-tabs button{flex:1;min-height:34px;padding:5px 4px;border:0;border-radius:9px;background:none;color:var(--e9-dim);font-size:12.5px;font-weight:700;line-height:1.15}
+#ed7 .e9-tabs button[aria-selected="true"]{background:var(--e9-blue);color:#fff}
+.e9-wcol{position:relative;display:inline-flex}
+#ed7 .e9-wx{position:absolute;top:-6px;right:-2px;width:18px;height:18px;padding:0;border:0;border-radius:50%;background:#43434c;color:#fff;font-size:10px;line-height:18px}
+body.ed7 #aMain .pf :is(.pf-box,.pf-fh,.ly-b,.pf-head){position:relative}
+body.ed7 #aMain .pf :is(.pf-box,.pf-card,.pf-fh){cursor:pointer}
+#aMain .pf .e9-wbtn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border:1px solid rgba(255,255,255,.28)!important;border-radius:999px!important;background:#0a6fd6!important;color:#fff!important;-webkit-text-fill-color:#fff!important;font:800 11.5px/1 Manrope,system-ui,sans-serif!important;letter-spacing:0;text-transform:none;text-shadow:none!important;box-shadow:0 4px 14px rgba(0,0,0,.5)!important;cursor:pointer;white-space:nowrap;width:auto;min-width:0;min-height:0;margin:0;opacity:.92}
+#aMain .pf .e9-wbtn:hover{opacity:1;filter:brightness(1.2)}
+#aMain .pf .e9-wbtn svg{width:12px;height:12px;flex:none;color:#fff!important}
+#aMain .pf .pf-box>.e9-wbtn,#aMain .pf .ly-b>.e9-wbtn{position:absolute;z-index:6;top:-11px;left:50%;transform:translateX(-50%)}
+#aMain .pf .pf-fh>.e9-wbtn{flex:none;order:1;margin-left:10px}
+#aMain .pf .e9-wbar{position:absolute;z-index:8;left:10px;right:10px;top:10px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;pointer-events:none}
+#aMain .pf .e9-wbar .e9-wbtn{pointer-events:auto}
+#aMain .pf .e9-on{outline:2px solid #0a84ff!important;outline-offset:3px}
+#aMain .pf .e9-over{outline:3px dashed #0a84ff!important;outline-offset:3px}

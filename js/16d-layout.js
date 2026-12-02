@@ -75,6 +75,8 @@
       ${x.z === "m" ? `<span class="ly-ws" title="Ширина блока">${[1, 2, 3, 4].map(w => `<button type="button" data-lyw="${x.k}:${w}" aria-pressed="${x.w === w}" title="Ширина ${w}/4">${["¼", "½", "¾", "1"][w - 1]}</button>`).join("")}</span>` : ""}
       <button type="button" class="ly-z" data-stbb="${x.k}" title="Своя картинка или градиент за этим блоком">${ICON.wall || ""}Фон</button><button type="button" class="ly-z" data-lyz="${x.k}" title="${x.z === "m" ? "Убрать в узкую колонку справа" : "Вернуть в основную часть"}">${x.z === "m" ? "→ сбоку" : "← в основу"}</button><button type="button" class="ly-x" data-lyhide="${x.k}" title="Спрятать блок" aria-label="Спрятать блок">${ICON.x}</button></div>` : "";
     const blk = (x, i) => { let h = body(x.k);
+      // пока настраивают окошки, пустые тоже на виду — их можно оформить заранее
+      if (!h && !ed && mine && !LY_ONLY_THEM[x.k] && typeof ED7 !== "undefined" && ED7 && ED7.shelf === "look" && ED7.open === "box") h = `<div class="pf-card ly-ghost"><h3>${esc(LY_NAME[x.k])}</h3><p class="pf-mute">Пока пусто. Оформить можно уже сейчас — появится вместе с содержимым.</p></div>`;
       if (!h){ if (!ed) return ""; h = `<div class="ly-ph">${LY_ONLY_ME[x.k] ? "Этот блок видишь только ты — друзьям он не покажется" : LY_ONLY_THEM[x.k] ? "Появится, когда к тебе зайдёт друг: ваше совпадение вкусов" : "Пока пусто"}</div>`; }
       return `<div class="ly-b${x.z === "m" ? " w" + x.w : ""}" data-lyk="${x.k}">${tools(x, i)}${h}</div>`; };
     const main = c.b.filter(x => x.z === "m"), side = c.b.filter(x => x.z === "s");
@@ -113,7 +115,7 @@
     if (document.querySelector(".lyx-l")) lyParallax();
     document.body.classList.toggle("has-lyx", !!document.querySelector(".lyx"));
     document.body.classList.toggle("ly-editing", lyEditing(mine) && !LY_ED.ed7);
-    document.querySelectorAll(".lyx video, .d7-hb video").forEach(v => { if (!v.paused) return; v.muted = true; const r = v.play(); if (r && r.catch) r.catch(() => { /* ожидаемо: браузер не дал автозапуск */ }); });
+    document.querySelectorAll(".lyx video, .d7-hb video, .bb-bg video").forEach(v => { if (!v.paused) return; v.muted = true; const r = v.play(); if (r && r.catch) r.catch(() => { /* ожидаемо: браузер не дал автозапуск */ }); });
     if (typeof e9After === "function") e9After(mine);
   }
   // ---- нижняя панель режима правки

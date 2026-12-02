@@ -705,7 +705,7 @@
     const card = (it, sub, cls = "") => `<button class="pf-c${cls}" ${mine ? `data-id="${esc(it.id)}"` : `data-fi="${esc(uid + "/" + it.id)}"`}>${posterHTML(it, {tgt: false})}<span class="ti">${esc(it.title)}</span>${sub ? `<small>${sub}</small>` : ""}</button>`;
     const add = (key, label = "Добавить") => mine ? `<button class="pf-add" type="button" data-pfpick="${key}"><i>${ICON.plus}</i><span>${label}</span></button>` : "";
     const empty = (txt, key) => `<div class="pf-empty"><span>${txt}</span>${mine && key ? `<button class="pf-eb" type="button" data-pfpick="${key}">${ICON.plus}Добавить</button>` : ""}</div>`;
-    const show = (title, n, body, o = {}) => `<section class="pf-box${o.cls ? " " + o.cls : ""}" data-sk="${CS_SEC_BY_T[title] || ""}"><header><h3>${title}${n != null ? `<small>${n}</small>` : ""}</h3>${o.act || ""}</header>${body}</section>`;
+    const show = (title, n, body, o = {}) => `<section class="pf-box${o.cls ? " " + o.cls : ""}" data-sk="${CS_SEC_BY_T[title] || ""}"${CS_SEC_BY_T[title] ? ` data-wk="s:${CS_SEC_BY_T[title]}"` : ""}><header><h3>${title}${n != null ? `<small>${n}</small>` : ""}</h3>${o.act || ""}</header>${body}</section>`;
     const rail = (list, fn, addKey) => list.length || addKey ? railHTML("pf-rail", list.map(fn).join("") + (addKey ? add(addKey) : "")) : "";
     const stTxt = it => isFuture(it) ? "на будущее" : isSoon(it) ? (isGame(it) ? "ждёт релиз" : "ждёт премьеру") : isGame(it) ? GSTATUS[gStatus(it.status)].toLowerCase() : kLab(it).l.toLowerCase();
     // ---- игры

@@ -823,3 +823,44 @@ body.ly-editing #aMain{padding-bottom:230px}
 :root[data-mode="light"] .pf.v6t-dk :is(.pf-head,.pf-box,.pf-card),:root[data-mode="light"] .pf .ly-b.has-bb{--c-fg:#f2f3f5;--c-dim:#8f95a3;--c-cell:rgba(20,22,28,.82);--c-cell-out:rgba(255,255,255,.06);--c-line:rgba(255,255,255,.08);--c-ring:#66c0f4;--c-shadow:none;--hi:#fff;--ft-fg:rgba(255,255,255,.38);--hs-fade:rgba(17,19,24,.95);color:#f2f3f5;color-scheme:dark}
 :root[data-mode="light"] .pf.v6t-valve{--c-fg:#f2f3f5;--c-dim:#8f95a3;--c-cell:rgba(255,255,255,.05);--c-cell-out:rgba(255,255,255,.06);--c-line:rgba(255,255,255,.08);--c-shadow:none;--hi:#fff;--ft-fg:rgba(255,255,255,.38);background:#12161c;border-radius:14px;padding:14px;color-scheme:dark}
 :root[data-mode="light"] .pf.v6t .d7 .pf-stats span{background:transparent}
+
+/* --- 7.45: свой фон, цвета, шрифты и рамка у окошек. #aMain нужен, чтобы настройка человека перебивала любой стиль --- */
+.ly-b>.bb-bg>video,.has-bbs>.bb-bg>video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
+#aMain .pf .has-bbs{position:relative;isolation:isolate;background:transparent!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+.has-bbs>.bb-bg{position:absolute;inset:0;z-index:-1;overflow:hidden;border-radius:inherit;pointer-events:none}
+.has-bbs>.bb-bg>i{position:absolute;inset:0;display:block;background-size:cover;background-repeat:no-repeat}
+.has-bbs>.bb-bg::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,var(--bbglass,.28))}
+#aMain .pf .has-bbs.cw-bg>.bb-bg::after{background:var(--w-bg)}
+:root[data-mode="light"] #aMain .pf .has-bbs{--c-fg:#f2f3f5;--c-dim:#b9bec9;--hi:#fff;color:#f2f3f5}
+:root[data-mode="light"] #aMain .pf .has-bbs :where(h3,h3 small,.ti){color:#f2f3f5}
+
+#aMain .pf .cw.cw-bg{background:var(--w-bg)!important}
+#aMain .pf .cw.cw-clear{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#aMain .pf .cw.cw-bl{-webkit-backdrop-filter:blur(var(--w-bl)) saturate(1.4)!important;backdrop-filter:blur(var(--w-bl)) saturate(1.4)!important}
+#aMain .pf .cw.cw-bd{border:var(--w-bw) solid var(--w-bd)!important;box-shadow:none!important}
+#aMain .pf .cw.cw-gl.cw-gl{box-shadow:0 0 24px color-mix(in srgb,var(--w-gl) 55%,transparent),inset 0 0 20px color-mix(in srgb,var(--w-gl) 14%,transparent)!important}
+#aMain .pf .cw.cw-rad{border-radius:var(--w-rad)!important}
+
+#aMain .pf .cw.cw-tc{color:var(--w-tc)!important;--c-fg:var(--w-tc);--c-dim:color-mix(in srgb,var(--w-tc) 68%,transparent);--hi:var(--w-tc)}
+#aMain .pf .cw.cw-tc :where(p,span,small,b,strong,em,div,a,button,time,li,label,h3,h2):not(.poster,.poster *,.v6-ev-me,.v6-ev-d,.v6-ev-d *,.e9-wbtn,.e9-wbtn *,.e9-wbar,.tlb,.tlb *){color:var(--w-tc)!important;-webkit-text-fill-color:var(--w-tc)!important}
+#aMain .pf .cw.cw-tc small:not(.e9-wbtn *){opacity:.82}
+#aMain .pf .cw.cw-ac{--ac:var(--w-ac);--fc:var(--w-ac);--ac2:var(--w-ac);--tac:var(--w-ac);--c-ring:var(--w-ac)}
+#aMain .pf .cw.cw-ac.cw-ac.cw-ac :is(h3 svg,h3 small a,header .pf-mini,.v6-ev-c b,.ly-c b,.v6-ng>b,.pf-cmp>b,.ic,.pf-fh-b,.pf-fh-r a){color:var(--w-ac)!important;-webkit-text-fill-color:var(--w-ac)!important}
+#aMain .pf .cw.cw-ac .bar i,#aMain .pf .cw.cw-ac .pf-pb i{background:var(--w-ac)!important}
+#aMain .pf .cw.cw-hc.cw-hc.cw-hc :is(h3,h2),#aMain .pf .cw.cw-hc.cw-hc.cw-hc :is(h3,h2) :not(svg,svg *,a){color:var(--w-hc)!important;-webkit-text-fill-color:var(--w-hc)!important;background-image:none!important;text-shadow:none}
+
+#aMain .pf .cw.cw-f,#aMain .pf .cw.cw-f :not(svg,svg *,h3,h3 *,h2,h2 *,.e9-wbtn,.e9-wbtn *){font-family:var(--w-f)!important}
+#aMain .pf .cw.cw-hf.cw-hf :is(h3,h2),#aMain .pf .cw.cw-hf.cw-hf :is(h3,h2) :not(svg,svg *){font-family:var(--w-hf)!important}
+#aMain .pf .cw.cw-hs.cw-hs h3{font-size:calc(14px * var(--w-hs))!important;line-height:1.2!important}
+#aMain .pf .cw.cw-hs.cw-hs h2{font-size:calc(24px * var(--w-hs))!important;line-height:1.2!important}
+#aMain .pf .pf-card.cw-hs h3{flex-wrap:wrap}
+#aMain .pf .pf-card.cw.cw-ha>h3{justify-content:center;text-align:center;flex-wrap:wrap}
+#aMain .pf .pf-card.cw.cw-ha>h3 small{margin-left:0}
+#aMain .pf .pf-box.cw.cw-ha>header{justify-content:center}
+#aMain .pf .pf-box.cw.cw-ha>header h3{flex:1 0 100%;justify-content:center;text-align:center}
+#aMain .pf .pf-box.cw.cw-ha>header .pf-mini:first-of-type{margin-left:0}
+#aMain .pf .cw.cw-sh,#aMain .pf .cw.cw-sh :not(.e9-wbtn,.e9-wbtn *){text-shadow:0 1px 2px rgba(0,0,0,.95),0 0 8px rgba(0,0,0,.75)!important}
+#aMain .pf .pf-fh.cw:is(.cw-bg,.cw-bd){padding:8px 12px}
+#aMain .pf .pf-fh.cw.cw-bg:not(.cw-rad){border-radius:12px}
+/* заголовок раздела не должен распирать колонку на узком экране */
+#aMain .pf .pf-fh.cw,body.ed7 #aMain .pf .pf-fh{flex-wrap:wrap;row-gap:6px;box-sizing:border-box;max-width:100%;min-width:0}

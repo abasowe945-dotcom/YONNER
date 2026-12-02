@@ -76,7 +76,7 @@
     ["Silkscreen", "Minecraft, пиксели (лат.)"], ["Pixelify Sans", "Пиксели 8-бит", "700"], ["Rubik Glitch", "Глитч"],
     ["Tektur", "Cyberpunk 2077", "700"], ["Wallpoet", "Трафарет (лат.)"], ["Kelly Slab", "Дикий Запад, Red Dead"],
     ["Righteous", "Ретро 70-х (лат.)"], ["Permanent Marker", "Маркер на стене (лат.)"], ["Jura", "Научная фантастика", "700"], ["Yeseva One", "Глянцевый журнал"]];
-  const CS_SECS = [["nick", "Ник в шапке"], ["head", "Текст шапки"], ["fh", "Названия этажей: Игры, Кино…"], ["box", "Все заголовки разделов"], ["gfav", "Любимые игры"], ["gdone", "Пройденные"], ["gyt", "Прошёл на YouTube"], ["gdrop", "Дроп"], ["kfav", "Любимые фильмы и сериалы"], ["know", "Смотрю"], ["kseen", "Просмотренные"], ["kplan", "Буду смотреть"], ["rfav", "Любимые тайтлы"], ["rnow", "Сейчас читаю"], ["rdone", "Прочитанные"]];
+  const CS_SECS = [["nick", "Ник в шапке"], ["head", "Текст шапки"], ["fh", "Названия этажей: Игры, Кино…"], ["box", "Все заголовки окошек"], ["gfav", "Любимые игры"], ["gdone", "Пройденные"], ["gyt", "Прошёл на YouTube"], ["gdrop", "Дроп"], ["kfav", "Любимые фильмы и сериалы"], ["know", "Смотрю"], ["kseen", "Просмотренные"], ["kplan", "Буду смотреть"], ["rfav", "Любимые тайтлы"], ["rnow", "Сейчас читаю"], ["rdone", "Прочитанные"]];
   const CS_SEC_BY_T = {"Любимые игры": "gfav", "Пройденные": "gdone", "Прошёл на YouTube": "gyt", "Дроп": "gdrop", "Любимые фильмы и сериалы": "kfav", "Смотрю": "know", "Просмотренные": "kseen", "Буду смотреть": "kplan", "Любимые тайтлы": "rfav", "Сейчас читаю": "rnow", "Прочитанные": "rdone"};
   const CS_HH = [["s", "Компактная"], ["m", "Обычная"], ["l", "Высокая"], ["xl", "Огромная"]];
   let CS_PREV = null; // черновик из «Оформления»: свой профиль за окном сразу показывает изменения
@@ -100,7 +100,7 @@
   // шрифты, размеры и цвета разделов — стили только внутри профиля
   function csCss(p, root){ const T = csCosm(p).txt; if (!T || typeof T !== "object") return "";
     const S = root || "#aMain .pf", H = `${S} .pf-head`;
-    const sel = {nick: `${H} .pf-id h1`, head: `${H} .d7-k,${H} .d7-k *,${H} .d7-row,${H} .d7-row *,${H} .d7-play .lbl`, fh: `${S} .pf-fh h2`, box: `${S} .pf-box>header h3`};
+    const sel = {nick: `${H} .pf-id h1`, head: `${H} .d7-k,${H} .d7-k *,${H} .d7-row,${H} .d7-row *,${H} .d7-play .lbl`, fh: `${S} .pf-fh h2`, box: `${S} .pf-box>header h3,${S} .pf-card>h3`};
     let css = ""; const fams = [];
     CS_SECS.forEach(([k]) => { const v = T[k]; if (!v || typeof v !== "object") return;
       const fam = csFam(v.f), col = csCol(v.c), sz = csNum(v.s, 60, 220, 100) / 100;
