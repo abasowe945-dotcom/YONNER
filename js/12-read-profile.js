@@ -812,12 +812,13 @@
     if (kind === "kino" && flag === "future"){ openForm(null, "kino", {lock: "future"}); return; }
     const isR = kind === "read";
     const pool = isR ? [...(READS || [])].sort(byAt("updatedAt")) : MYITEMS.filter(i => kind === "games" ? isGame(i) : !isGame(i)).sort((a, b) => (b[flag] ? 1 : 0) - (a[flag] ? 1 : 0) || byAt("updatedAt")(a, b));
+    const list = flag === "now" ? pool.filter(x => !isDropped(x)) : pool;
     const title = flag === "now" ? (kind === "games" ? "Сейчас играю" : kind === "kino" ? "Смотрю сейчас" : "Сейчас читаю") : kind === "games" ? "Любимые игры" : kind === "kino" ? "Любимые фильмы и сериалы" : "Любимые тайтлы";
     const hint = flag === "now" ? (kind === "games" ? "Отметь игры, в которые играешь сейчас. Друзья увидят их наверху твоего профиля." : kind === "kino" ? "Отметь сериалы и фильмы, которые смотришь. Прогресс по сериям — полоской под обложкой." : "Отметь, что читаешь. Если указаны главы — будет полоска прогресса.") : "Отметь любимое — оно встанет на витрину в профиле.";
     const cell = x => `<button type="button" class="pk-c" data-k="${esc(x.id)}" aria-pressed="${!!x[flag]}">${isR ? rCover(x) : posterHTML(x, {tgt: false, rate: false, badge: false})}<i class="pk-ok">${CHECK_I}</i><span>${esc(x.title)}</span></button>`;
     const s = openSheet(`<h3>${title}</h3><p class="sub">${hint}</p>
       <label class="pk-q">${ICON.search}<input class="in" id="pkQ" placeholder="Найти на полке" autocomplete="off"></label>
-      <div class="pk" id="pk">${pool.length ? pool.map(cell).join("") : `<p class="sub" style="grid-column:1/-1">На полке пока пусто.</p>`}</div>
+      <div class="pk" id="pk">${list.length ? list.map(cell).join("") : `<p class="sub" style="grid-column:1/-1">На полке пока пусто.</p>`}</div>
       <div class="acts" style="margin-top:14px"><button class="ib blue" id="pkOk">Готово</button><button class="ib" id="pkNew">${ICON.plus}Новая запись</button></div>`, {wide: true});
     const q = x => s.el.querySelector(x);
     q("#pkQ").addEventListener("input", e => { const v = e.target.value.trim().toLowerCase(); s.el.querySelectorAll(".pk-c").forEach(b => b.hidden = !!v && !b.textContent.toLowerCase().includes(v)); });

@@ -321,17 +321,17 @@
   const byPos = (k, fb) => (a, b) => { const pa = posOf(a, k), pb = posOf(b, k); if (pa != null || pb != null) return (pa ?? 1e6) - (pb ?? 1e6) || (fb ? fb(a, b) : 0); return fb ? fb(a, b) : 0; };
   const byFin = (a, b) => String(b.finishedAt || b.date || b.createdAt || "").localeCompare(String(a.finishedAt || a.date || a.createdAt || ""));
   const SHELF = {
-    gnow: {t: "Сейчас играю", f: i => isGame(i) && i.now, fb: (a, b) => byAt("nowAt")(a, b)},
+    gnow: {t: "Сейчас играю", f: i => isGame(i) && i.now && !isDropped(i), fb: (a, b) => byAt("nowAt")(a, b)},
     gfav: {t: "Любимые игры", f: i => isGame(i) && i.fav, fb: (a, b) => byAt("favAt")(a, b)},
     gdone: {t: "Пройденные", f: i => isGame(i) && inLib(i) && gStatus(i.status) === "done", fb: byFin},
     gyt: {t: "Прошёл на YouTube", f: i => isGame(i) && inLib(i) && gStatus(i.status) === "youtube", fb: byFin},
     gdrop: {t: "Дроп", f: i => isGame(i) && inLib(i) && gStatus(i.status) === "dropped", fb: byFin},
     kfav: {t: "Любимые фильмы и сериалы", f: i => !isGame(i) && i.fav, fb: (a, b) => byAt("favAt")(a, b)},
-    know: {t: "Смотрю", f: i => !isGame(i) && i.now && kNorm(i) !== "done", fb: (a, b) => byAt("nowAt")(a, b)},
+    know: {t: "Смотрю", f: i => !isGame(i) && i.now && kNorm(i) !== "done" && !isDropped(i), fb: (a, b) => byAt("nowAt")(a, b)},
     kseen: {t: "Просмотренные", f: i => !isGame(i) && inLib(i) && kNorm(i) === "done", fb: (a, b) => String(b.date || "").localeCompare(String(a.date || "")) || byAt("createdAt")(a, b)},
     kplan: {t: "Буду смотреть", f: i => !isGame(i) && isFuture(i), fb: (a, b) => byAt("createdAt")(a, b)},
     rfav: {t: "Любимые тайтлы", rd: 1, f: r => r.fav, fb: (a, b) => byAt("favAt")(a, b)},
-    rnow: {t: "Сейчас читаю", rd: 1, f: r => r.now, fb: (a, b) => byAt("nowAt")(a, b)},
+    rnow: {t: "Сейчас читаю", rd: 1, f: r => r.now && !isDropped(r), fb: (a, b) => byAt("nowAt")(a, b)},
     rdone: {t: "Прочитанные", rd: 1, f: r => rNorm(r.status) === "done", fb: (a, b) => byAt("updatedAt")(a, b)},
     rread: {t: "Читаю", rd: 1, f: r => rNorm(r.status) === "reading", fb: (a, b) => recentFirst(a, b)},
   };

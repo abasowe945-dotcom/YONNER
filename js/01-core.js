@@ -128,6 +128,8 @@
 
   // ================= помощники по записям =================
   const isGame = it => it.type === "game";
+  // брошенное не стоит на полках «сейчас», даже если метка «сейчас» на записи осталась
+  const isDropped = it => isGame(it) ? gStatus(it.status) === "dropped" : it.status === "dropped";
   const isFuture = it => it.status === "future" || it.status === "wish";
   const isSoon = it => it.status === "soon";
   const inLib = it => !isFuture(it) && !isSoon(it);

@@ -5,7 +5,7 @@
 // вход, запись и realtime — только сеть. При выходе из аккаунта кэш данных стирается.
 // АВАРИЙНЫЙ ВЫКЛЮЧАТЕЛЬ: поставь KILL = true и закоммить — service worker удалится у всех при следующем заходе.
 const KILL = false;
-const VERSION = "7.45";
+const VERSION = "7.46";
 const SITE = "nexus-site", LIBS = "nexus-libs", DATA = "nexus-data";
 const MEDIA = "nexus-media"; // тяжёлые аватарки, скачанные кусками (js/09-friends-auth.js) — переживают обновление сайта
 

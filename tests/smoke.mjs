@@ -112,6 +112,12 @@ async function run() {
       box.innerHTML = whoHTML({title: "Игра 2", kind: "game", type: undefined}); out.own = box.innerText; box.remove();
       return out; }, FUID);
     if (!/FRIEND/.test(who.friend) || !/FRIEND/.test(who.own)) fails.push("кто смотрел: нет друга в блоке " + JSON.stringify(who));
+    // брошенное не висит на полках «Смотрю» / «Сейчас играю» / «Сейчас читаю», даже если метка «сейчас» осталась
+    const shelves = await p.evaluate(() => { const ids = (k, list) => shelfOf(k, list).map(x => x.id).join();
+      return {k: ids("know", [{id: "a", type: "series", status: "playing", now: true}, {id: "b", type: "series", status: "dropped", now: true}, {id: "c", type: "anime", status: "dropped", now: true}]),
+        g: ids("gnow", [{id: "a", kind: "game", type: "game", status: "playing", now: true}, {id: "b", kind: "game", type: "game", status: "dropped", now: true}]),
+        r: ids("rnow", [{id: "a", status: "reading", now: true}, {id: "b", status: "dropped", now: true}])}; });
+    for (const [k, v] of Object.entries(shelves)) if (v !== "a") fails.push(`брошенное осталось на полке «сейчас» (${k}: ${v})`);
     for (const r of routes) { await p.evaluate(h => { location.hash = h; }, r); await p.waitForTimeout(400); }
     const fr = await p.evaluate(fid => { try { return typeof frItems === "function" ? frItems(fid).length : -1; } catch (e) { return -2; } }, FUID);
     if (fr !== 1500) fails.push(`полка друга: загружено ${fr} из 1500 записей`);
