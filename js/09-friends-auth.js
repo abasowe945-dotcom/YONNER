@@ -324,7 +324,7 @@
         if (pr.error) pr = await fetchAll(() => SB.from("profiles").select("user_id,nick,avatar,ava_animal,ava_color,birthday,created_at"), ["user_id"]);
         if (pr.error) throw pr.error; if (it.error) throw it.error;
         const lite = !!it.lite, full = FR && FR.full ? FR.full : new Set(); if (FR && FR.full && lite) full.clear();
-        FR = {at: Date.now(), full, profiles: pr.data || [], items: (it.data || []).map(r => ({...(r.data || {}), id: r.id, uid: r.user_id, _upd: r.updated_at, ...(lite ? {_lite: 1} : {})})), reads: rd && !rd.error ? (rd.data || []).map(r => ({...(r.data || {}), id: r.id, uid: r.user_id, _upd: r.updated_at})) : [], showcases: sc && !sc.error ? (sc.data || []).map(x => ({...x, entries: Array.isArray(x.entries) ? x.entries : []})) : [], tierlists: tq && !tq.error ? (tq.data || []).map(x => ({...x, tiers: Array.isArray(x.tiers) ? x.tiers : [], pool: Array.isArray(x.pool) ? x.pool : []})) : []};
+        FR = {at: Date.now(), full, profiles: pr.data || [], items: (it.data || []).map(r => ({...(r.data || {}), id: r.id, uid: r.user_id, _upd: rowUpd(r), ...(lite ? {_lite: 1} : {})})), reads: rd && !rd.error ? (rd.data || []).map(r => ({...(r.data || {}), id: r.id, uid: r.user_id, _upd: r.updated_at})) : [], showcases: sc && !sc.error ? (sc.data || []).map(x => ({...x, entries: Array.isArray(x.entries) ? x.entries : []})) : [], tierlists: tq && !tq.error ? (tq.data || []).map(x => ({...x, tiers: Array.isArray(x.tiers) ? x.tiers : [], pool: Array.isArray(x.pool) ? x.pool : []})) : []};
         if (FV){ items = frItems(FV); frFull(FV).then(ok => { if (ok) render(); }); }
       } catch(e){ logErr("загрузка друзей", e); if (force || !FR) toast("Не получилось загрузить друзей: " + (e.message || e)); if (!FR) FR = {at: Date.now(), profiles: [], items: [], failed: true}; }
       frLoading = null; render(); return FR;
@@ -351,7 +351,7 @@
       frFullP.delete(uid);
       if (r.error){ if (/public_items_of|PGRST202|42883/i.test((r.error.message || "") + (r.error.code || ""))) FR_LITE_OFF = true; else logErr("полные записи друга", r.error); return false; }
       const by = new Map((r.data || []).map(x => [x.id, x]));
-      FR.items = FR.items.map(i => { if (i.uid !== uid) return i; const x = by.get(i.id); return x ? {...(x.data || {}), id: x.id, uid: x.user_id, _upd: x.updated_at} : i; });
+      FR.items = FR.items.map(i => { if (i.uid !== uid) return i; const x = by.get(i.id); return x ? {...(x.data || {}), id: x.id, uid: x.user_id, _upd: rowUpd(x)} : i; });
       FR.full.add(uid); if (FV === uid) items = frItems(uid);
       return true;
     })();
@@ -644,6 +644,8 @@
     } finally { sg.done(); }
   }
   const publicUrl = path => /^blob:/.test(String(path)) ? String(path) : viaPx(`${SB_BASE}/storage/v1/object/public/media/${String(path).split("/").map(encodeURIComponent).join("/")}`);
+  // когда запись меняли по делу: updatedAt внутри записи; время строки в базе — только если его нет
+  const rowUpd = r => (r.data && r.data.updatedAt) || r.updated_at;
   function makeBackend(sb, uid){
     const map = new Map(), upd = new Map(), listeners = []; let loaded = false;
     // 7.29: _upd — время правки строки в базе. Друзья считают очки по нему, значит и свои считаем так же, иначе у тебя и у друга выходили разные цифры
@@ -653,10 +655,10 @@
     async function loadAll(){
       const rows = []; let from = 0;
       for (;;){ const {data, error} = await sb.from("items").select("id,data,updated_at").eq("user_id", uid).order("id", {ascending: true}).range(from, from + 999); if (error) throw error; rows.push(...data); if (data.length < 1000) break; from += 1000; }
-      map.clear(); upd.clear(); rows.forEach(r => { map.set(r.id, noUpd(r.data)); if (r.updated_at) upd.set(r.id, r.updated_at); }); loaded = true; emit();
+      map.clear(); upd.clear(); rows.forEach(r => { map.set(r.id, noUpd(r.data)); const u = rowUpd(r); if (u) upd.set(r.id, u); }); loaded = true; emit();
     }
     sb.channel("items-" + uid).on("postgres_changes", {event: "*", schema: "public", table: "items", filter: `user_id=eq.${uid}`}, p => {
-      if (p.eventType === "DELETE"){ if (p.old && p.old.id){ map.delete(p.old.id); upd.delete(p.old.id); } } else if (p.new && p.new.id){ map.set(p.new.id, noUpd(p.new.data)); if (p.new.updated_at) upd.set(p.new.id, p.new.updated_at); }
+      if (p.eventType === "DELETE"){ if (p.old && p.old.id){ map.delete(p.old.id); upd.delete(p.old.id); } } else if (p.new && p.new.id){ map.set(p.new.id, noUpd(p.new.data)); const u = rowUpd(p.new); if (u) upd.set(p.new.id, u); }
       emit();
     }).subscribe();
     const metaCache = {}, metaL = {};
@@ -676,8 +678,9 @@
         if (col === "items") return {
           async get(){ const d = map.get(id); return {id, exists: !!d, data: () => d}; },
           async update(patch){ const cur = map.get(id); if (!cur) throw {code: "invalid_argument", message: "нет записи"};
-            const next = noUpd({...cur, ...patch}), at = new Date().toISOString(), was = upd.get(id); map.set(id, next); upd.set(id, at); emit();
-            const {error} = await sb.from("items").update({data: next, updated_at: at}).eq("id", id).eq("user_id", uid);
+            // 7.21: тир-лист, закрепы и порядок на полках не присылают updatedAt — время записи не трогаем, иначе лента считает это свежим действием
+            const next = noUpd({...cur, ...patch}), at = new Date().toISOString(), was = upd.get(id), edit = "updatedAt" in patch; map.set(id, next); if (edit) upd.set(id, at); emit();
+            const {error} = await sb.from("items").update(edit ? {data: next, updated_at: at} : {data: next}).eq("id", id).eq("user_id", uid);
             if (error){ map.set(id, cur); if (was) upd.set(id, was); else upd.delete(id); emit(); throw fail(error); } },
           async delete(){ const cur = map.get(id); map.delete(id); emit();
             const {error} = await sb.from("items").delete().eq("id", id).eq("user_id", uid);

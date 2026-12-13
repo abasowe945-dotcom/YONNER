@@ -243,6 +243,18 @@ async function run() {
     const v = await p.evaluate(() => ({box: !!document.querySelector("#aMain .pf .pf-box.cw-bg.has-bbs > .bb-bg"), btn: !!document.querySelector("#aMain .e9-wbtn")}));
     if (!v.box || v.btn) fails.push("чужой профиль: окошки друга не оформлены или видны кнопки " + JSON.stringify(v));
     errs.forEach(e => fails.push("чужой профиль: " + e)); await ctx.close(); }
+  // 5. лента: тир-лист, закрепы и порядок на полках не выдают старое за свежее
+  { const sess = {user: {id: UID, email: "t@t.t"}, access_token: "x"}, fx = fixtures(1), old = "2026-01-05T10:00:00.000Z";
+    const stamp = x => ({...x, updated_at: now, data: {...x.data, updatedAt: old, createdAt: old}}); // строку в базе «дёрнули» сегодня, а саму запись не меняли
+    fx.items = fx.items.map(stamp); fx.public_items = fx.public_items_lite = fx.public_items_of = fx.public_items.map(stamp);
+    const {p, ctx, errs} = await page(sess, fx, "feed");
+    await p.evaluate(() => { location.hash = "#people"; }); await p.waitForTimeout(1500);
+    const f = await p.evaluate(async () => { const mine = () => MYITEMS.find(i => i.id === "m1")._upd, out = {friend: FR.items.find(i => i.id === "f0")._upd, load: mine()};
+      await db.doc("items/m1").update({tier: "A", tierOrder: 1000}); await new Promise(r => setTimeout(r, 300)); out.tier = mine();
+      await write("m1", {rating: 8}); await new Promise(r => setTimeout(r, 300)); out.edit = mine(); return out; });
+    for (const k of ["friend", "load", "tier"]) if (f[k] !== old) fails.push(`лента: старая запись выглядит свежей (${k}: ${f[k]})`);
+    if (!(f.edit > old)) fails.push("лента: настоящая правка не поднялась " + f.edit);
+    errs.forEach(e => fails.push("лента: " + e)); await ctx.close(); }
   await browser.close();
   if (fails.length) { console.error("ПРОВАЛ:\n - " + [...new Set(fails)].join("\n - ")); process.exit(1); }
   console.log("OK: все разделы открылись без ошибок");
