@@ -375,3 +375,28 @@ textarea.pld-in{resize:vertical;min-height:60px}
 .pld-crit,.pl-panel .pld-crit{grid-template-columns:112px minmax(0,1fr) 36px}
 .pld-crit span{white-space:nowrap}
 .pld-few{margin:8px 0 0;font:500 12px/1.35 var(--ios);color:var(--pl-dim)}
+
+/* 7.22: рамка фото заведения — размер задаёт только она, увеличенная картинка обрезается внутри и страницу не раздвигает */
+.plfr{position:relative;width:100%;margin:0 auto;overflow:hidden;isolation:isolate;transform:translateZ(0);background:#0a1526 url("../yakutsk-map.webp") center 45%/160% auto no-repeat}
+.plfr > img{position:absolute;inset:0;width:100%;height:100%;max-width:none;object-fit:cover;display:block}
+.plfr-h{aspect-ratio:16/9;max-width:560px}
+.plfr-s{aspect-ratio:1/1;max-width:320px}
+.plfr-v{aspect-ratio:3/4;max-width:270px}
+.plfr-o{border-radius:22px}
+.plfr-c{clip-path:polygon(0 0,calc(100% - 22px) 0,100% 22px,100% 100%,22px 100%,0 calc(100% - 22px))}
+.plfr-e{border-radius:50%}
+.plfr.edit{cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.plfr.edit:active{cursor:grabbing}
+.plfr.edit > img{pointer-events:none}
+#plfPh{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0}
+#plfPh.drop .plfr,#plfPh.drop .pld-ph{outline:2px dashed var(--pl-cyan);outline-offset:-4px}
+.plf-z{display:flex;align-items:center;gap:10px}
+.sh.pl-sh .plf-z input{flex:1;min-width:0;accent-color:#f0c24b}
+.plf-hint{margin:0;font:500 12px/1.4 var(--ios);letter-spacing:0;text-transform:none}
+.pld-top{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pld-cap{display:flex;align-items:flex-end;gap:12px}
+.pld-cap .t{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start}
+.pld-cap h2{margin:0;max-width:100%;font:900 26px/1.05 var(--ios);color:#fff;overflow-wrap:anywhere}
+.pld-cap p{margin:6px 0 0;font-size:13px;color:#b9c6d8}
+.pld-cap .pld-big{position:static;flex:none}
+.pl-cd .bg{overflow:hidden}

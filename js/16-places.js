@@ -150,7 +150,14 @@
   const plDR = did => PL.drates.filter(r => r.dish_id === did);
   const plDAvg = did => { const v = plDR(did).map(r => +r.score); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
   const plCls = s => s == null ? "n" : s >= 7.5 ? "g" : s >= 5 ? "y" : "r";
-  const plImg = p => p && p.photo ? publicUrl(p.photo) : "";
+  // 7.22: кадр фото (ориентация, форма, сдвиг, масштаб) лежит в хвосте строки photo: «путь#f=h.r.50.50.100» — новых колонок в базе не нужно
+  const PL_OR = [["h", "Горизонтальная"], ["s", "Квадрат"], ["v", "Вертикальная"]];
+  const PL_SH = [["r", "Прямая"], ["o", "Скруглённая"], ["c", "Срезы"], ["e", "Круг / овал"]];
+  const plFrame = p => { const m = /#f=([hsv])\.([roce])\.(\d+)\.(\d+)\.(\d+)$/.exec((p && p.photo) || ""); return m ? {o: m[1], sh: m[2], x: Math.min(100, +m[3]), y: Math.min(100, +m[4]), s: Math.min(3, Math.max(1, m[5] / 100))} : null; };
+  const plFrameStr = f => `#f=${f.o}.${f.sh}.${Math.round(f.x)}.${Math.round(f.y)}.${Math.round(f.s * 100)}`;
+  const plPath = p => String((p && p.photo) || "").split("#")[0];
+  const plPos = p => { const f = plFrame(p); return f ? ` style="${posStyle(f)}"` : ""; };
+  const plImg = p => p && p.photo ? publicUrl(plPath(p)) : "";
   const plUrl = u => { u = String(u || "").trim(); if (!u) return ""; if (!/^https?:\/\//i.test(u)) u = "https://" + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) && x.hostname.includes(".") && x.href.length <= 500 ? x.href : ""; } catch(_){ return ""; } };
   const plDay = d => { if (!d) return ""; const x = parseD(String(d).slice(0, 10)); return x.toLocaleDateString("ru-RU", x.getFullYear() !== new Date().getFullYear() ? {day: "numeric", month: "long", year: "numeric"} : {day: "numeric", month: "long"}); };
   const plAgo = d => { const n = -daysTo(String(d).slice(0, 10)); return n === 0 ? "сегодня" : n === 1 ? "вчера" : n < 0 ? "запланировано на " + plDay(d) : n < 21 ? `${n} ${plural(n, "день", "дня", "дней")} назад` : plDay(d); };
@@ -256,7 +263,7 @@
   }
   function plLi(p){
     const w = plIsWant(p), s = plScore(p.id), last = plLast(p.id), who = w ? plWants(p.id) : plWho(p.id), pr = plPrice(p.id), bk = plBack(p.id), hf = w ? {} : plHitFlop(p.id);
-    return `<button type="button" class="pl-li${plS.sel === p.id ? " sel" : ""}" data-plo="${esc(p.id)}"><span class="pl-th">${p.photo ? `<img alt="" loading="lazy" src="${esc(plImg(p))}" onerror="this.remove()">` : ""}${plKindI(p.kind)}</span>
+    return `<button type="button" class="pl-li${plS.sel === p.id ? " sel" : ""}" data-plo="${esc(p.id)}"><span class="pl-th">${p.photo ? `<img alt="" loading="lazy" src="${esc(plImg(p))}"${plPos(p)} onerror="this.remove()">` : ""}${plKindI(p.kind)}</span>
       <span class="t"><b>${esc(p.name)}</b><small>${esc(plKindL(p.kind))}${pr ? " · " + PL_PRICE[pr - 1] : ""} · ${w ? (who.length ? `хотят ${who.length}` : "хотим сходить") : esc(plAgo(last))}${bk ? ` · вернутся ${bk.yes} из ${bk.n}` : ""}${!plLL(p) ? " · без точки" : ""}</small>${hf.hit ? `<small class="pl-hit">хит: ${esc(hf.hit.d.name)}</small>` : ""}${who.length ? avaStack(who, 4) : ""}</span>
       <span class="pl-sc ${w ? "w" : plCls(s)}${!w && plFew(p.id) ? " few" : ""}"${!w && plFew(p.id) ? ' title="Мало оценок — итог подтянут к среднему по всем местам"' : ""}>${w ? "ХОТИМ" : s == null ? "—" : num1(s)}</span></button>`;
   }
@@ -377,7 +384,7 @@
     for (let i = 0; i < st; i++) g += `<span class="pl-cd o"></span>`;
     for (let d = 1; d <= dim; d++){ const vs = inM.filter(v => String(v.day).slice(0, 10) === key(d)), ps = [...new Set(vs.map(v => v.place_id))].map(plById);
       const bgp = ps.find(p => p.photo);
-      g += ps.length ? `<button type="button" class="pl-cd has${key(d) === td ? " td" : ""}" data-plday="${key(d)}">${bgp ? `<span class="bg"><img alt="" loading="lazy" src="${esc(plImg(bgp))}"></span>` : ""}<span class="n">${d}</span>${ps.map(p => `<span class="v ${plCls(plScore(p.id))}">${esc(p.name)}</span>`).join("")}</button>`
+      g += ps.length ? `<button type="button" class="pl-cd has${key(d) === td ? " td" : ""}" data-plday="${key(d)}">${bgp ? `<span class="bg"><img alt="" loading="lazy" src="${esc(plImg(bgp))}"${plPos(bgp)}></span>` : ""}<span class="n">${d}</span>${ps.map(p => `<span class="v ${plCls(plScore(p.id))}">${esc(p.name)}</span>`).join("")}</button>`
         : `<span class="pl-cd${key(d) === td ? " td" : ""}"><span class="n">${d}</span></span>`; }
     const people = {}; inM.forEach(v => plVM(v.id).forEach(u => people[u] = (people[u] || 0) + 1));
     const top = Object.entries(people).sort((a, b) => b[1] - a[1])[0];
@@ -436,8 +443,7 @@
     const dk = plDraftOf(p.id).dk || "food";
     return `<div class="pld" data-plpid="${esc(p.id)}">
       ${mode === "side" ? `<button type="button" class="pld-back" data-pla="back">‹ Все заведения</button>` : ""}
-      <div class="pld-hero">${p.photo ? `<img alt="" src="${esc(plImg(p))}" onerror="this.remove()">` : ""}<span class="pld-kind${w ? " w" : ""}">${w ? "Хотим сходить" : esc(plKindL(p.kind))}</span><h2>${esc(p.name)}</h2><p>${esc([p.address, vs.length ? `последний поход ${plAgo(vs[0].day)}` : ""].filter(Boolean).join(" · "))}</p>
-        <span class="pld-big ${plCls(s)}"><b>${s == null ? "нет оценок" : num1(s)}</b>${s == null ? "" : `<small>${nR} ${plural(nR, "оценка", "оценки", "оценок")}${few ? " · мало" : ""}</small>`}</span></div>
+      ${plHero(p, w, vs, s, nR, few)}
       <div class="pld-acts">
         ${url ? `<a class="pl-btn alt" href="${esc(url)}" target="_blank" rel="noopener">${PLI.gis}2ГИС</a>` : ""}
         <button type="button" class="pl-btn" data-pla="visit">${ICON.calendar}Мы были здесь</button>
@@ -646,6 +652,54 @@
     const others = add.filter(u => u !== ME.id); if (others.length) notify(others, "place_visit", "place:" + pid, `${p ? p.name : ""} — ${plDay(day)}`);
     await loadPlaces(true);
   }
+  // шапка страницы: у фото со своим кадром название и оценка стоят под рамкой, у старых фото — как раньше, поверх
+  function plHero(p, w, vs, s, nR, few){
+    const fr = plFrame(p);
+    const kind = `<span class="pld-kind${w ? " w" : ""}">${w ? "Хотим сходить" : esc(plKindL(p.kind))}</span><h2>${esc(p.name)}</h2><p>${esc([p.address, vs.length ? `последний поход ${plAgo(vs[0].day)}` : ""].filter(Boolean).join(" · "))}</p>`;
+    const big = `<span class="pld-big ${plCls(s)}"><b>${s == null ? "нет оценок" : num1(s)}</b>${s == null ? "" : `<small>${nR} ${plural(nR, "оценка", "оценки", "оценок")}${few ? " · мало" : ""}</small>`}</span>`;
+    return fr ? `<div class="pld-top"><div class="plfr plfr-${fr.o} plfr-${fr.sh}"><img alt="" src="${esc(plImg(p))}"${plPos(p)} onerror="this.remove()"></div><div class="pld-cap"><div class="t">${kind}</div>${big}</div></div>`
+      : `<div class="pld-hero">${p.photo ? `<img alt="" src="${esc(plImg(p))}" onerror="this.remove()">` : ""}${kind}${big}</div>`;
+  }
+  // выбор и кадрирование фото в форме: тащить мышкой/пальцем, колесо, щипок или ползунок
+  function plPhotoEd(box, input, p){
+    let file = null, url = p && p.photo ? plImg(p) : "", touched = false;
+    let f = plFrame(p) || {o: "h", sh: "r", x: 50, y: 50, s: 1};
+    const pts = new Map(), img = () => box.querySelector(".plfr img");
+    const apply = () => { if (img()) img().style.cssText = posStyle(f); const z = box.querySelector("#plfZ"); if (z) z.value = f.s; };
+    const zoom = s => { f.s = Math.min(3, Math.max(1, +s.toFixed(3))); touched = true; apply(); };
+    const chips = (list, key) => `<div class="pld-kinds">${list.map(([k, l]) => `<button type="button" class="pl-chip" data-f="${key}" data-v="${k}" aria-pressed="${f[key] === k}">${l}</button>`).join("")}</div>`;
+    const draw = () => {
+      pts.clear();
+      box.innerHTML = url ? `<div class="plfr edit plfr-${f.o} plfr-${f.sh}" id="plfP"><img alt="" src="${esc(url)}" draggable="false" style="${posStyle(f)}"></div>
+          <label class="plf-z">Масштаб<input type="range" id="plfZ" min="1" max="3" step="0.01" value="${f.s}"></label>
+          <span>Ориентация</span>${chips(PL_OR, "o")}<span>Форма</span>${chips(PL_SH, "sh")}
+          <div class="pld-kinds"><button type="button" class="pl-chip" data-fa="pick">Другое фото</button><button type="button" class="pl-chip" data-fa="reset">Сбросить кадр</button></div>
+          <p class="plf-hint">Тяни фото мышкой или пальцем, масштаб — колесом, щипком или ползунком</p>`
+        : `<div class="pld-ph" id="plfP" role="button" tabindex="0"><span>Нажми, чтобы выбрать фото<br>или вставь картинку (Ctrl+V)</span></div>`;
+    };
+    const take = x => { if (!x || !(x.type || "").startsWith("image/")) { toast("Нужна картинка"); return; } file = x; url = URL.createObjectURL(x); f = {...f, x: 50, y: 50, s: 1}; touched = true; draw(); };
+    box.addEventListener("click", e => {
+      const t = e.target, c = t.closest("[data-f]"), a = t.closest("[data-fa]");
+      if (c){ f[c.dataset.f] = c.dataset.v; touched = true; draw(); }
+      else if (a && a.dataset.fa === "reset"){ f.x = f.y = 50; zoom(1); }
+      else if (a || t.closest(".pld-ph")) input.click();
+    });
+    box.addEventListener("keydown", e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches(".pld-ph")){ e.preventDefault(); input.click(); } });
+    box.addEventListener("input", e => { if (e.target.id === "plfZ") zoom(+e.target.value); });
+    box.addEventListener("wheel", e => { if (!e.target.closest(".plfr")) return; e.preventDefault(); zoom(f.s - e.deltaY * 0.0015); }, {passive: false});
+    box.addEventListener("pointerdown", e => { const el = e.target.closest(".plfr"); if (!el) return; e.preventDefault(); pts.set(e.pointerId, {x: e.clientX, y: e.clientY}); el.setPointerCapture(e.pointerId); });
+    box.addEventListener("pointermove", e => {
+      const was = pts.get(e.pointerId), el = box.querySelector(".plfr"); if (!was || !el) return;
+      const cur = {x: e.clientX, y: e.clientY};
+      if (pts.size === 2){ const other = [...pts].find(([id]) => id !== e.pointerId)[1], d = a => Math.hypot(a.x - other.x, a.y - other.y); if (d(was) > 0) zoom(f.s * d(cur) / d(was)); }
+      else { const k = Math.max(f.s - .4, .6); f.x = Math.min(100, Math.max(0, f.x - (cur.x - was.x) / el.clientWidth * 100 / k)); f.y = Math.min(100, Math.max(0, f.y - (cur.y - was.y) / el.clientHeight * 100 / k)); touched = true; apply(); }
+      pts.set(e.pointerId, cur);
+    });
+    ["pointerup", "pointercancel"].forEach(t => box.addEventListener(t, e => pts.delete(e.pointerId)));
+    input.onchange = e => { const x = e.target.files[0]; if (x) take(x); e.target.value = ""; };
+    bindDrop(box, take); draw();
+    return {take, file: () => file, frame: () => file || touched ? plFrameStr(f) : null};
+  }
   // ---- новое место и правка ----
   function plAdd(){ if (!plReady()) return; plS.panel = null; plStartPlacing({title: "Новое место: тапни по карте, где оно", skip: true, done: (u, v) => plForm(null, {lng: u, lat: v})}); }
   function plMovePin(p){ const ll = plLL(p); plStartPlacing({title: `Новая точка для «${p.name}»: тапни по карте`, u: ll ? ll[0] : null, v: ll ? ll[1] : null, done: async (u, v) => {
@@ -654,7 +708,7 @@
     if (error){ plFail(error); return; }
     toast("Точка перенесена"); await loadPlaces(true); plSelect(p.id, {fly: true}); } }); }
   function plForm(p, init = {}){
-    const isNew = !p; let file = null, mode = "been", inviteAll = false; const who = new Set([ME.id]);
+    const isNew = !p; let mode = "been", inviteAll = false; const who = new Set([ME.id]);
     const v0 = p || {name: "", kind: "bar", gis_url: "", address: "", photo: null};
     const s = openSheet(`<h3>${isNew ? "Новое место" : "Изменить место"}</h3><p class="sub">${isNew ? (init.lng != null ? "Точка на карте стоит. Осталось пара полей." : "Без точки на карте — её можно поставить потом.") : esc(p.name)}</p>
       <label class="pld-f">Название<input class="pld-in" id="plfN" maxlength="120" value="${esc(v0.name)}" placeholder="Bodies Bar" autocomplete="off"></label>
@@ -662,7 +716,7 @@
       ${isNew ? `<div class="pld-f">Статус<div class="pld-two" id="plfS"><button type="button" data-m="been" aria-pressed="true">Уже были</button><button type="button" class="w" data-m="want" aria-pressed="false">Хочу сходить</button></div></div>
         <div id="plfBeen"><label class="pld-f">Когда были<input type="date" class="pld-in" id="plfD" value="${today()}" max="${addDays(today(), 60)}"></label><div class="pld-f">Кто был<div class="pld-who" id="plfW">${plWhoChips(who)}</div></div></div>
         <div id="plfWant" hidden><button type="button" class="pl-chip" id="plfInv" aria-pressed="false" style="margin-bottom:12px">Позвать всех друзей — придёт уведомление</button></div>` : ""}
-      <div class="pld-f">Фото заведения<div class="pld-ph" id="plfP" role="button" tabindex="0">${v0.photo ? `<img alt="" src="${esc(plImg(v0))}">` : `<span>Нажми, чтобы выбрать фото<br>или вставь картинку (Ctrl+V)</span>`}</div><input type="file" id="plfF" accept="image/*" hidden></div>
+      <div class="pld-f">Фото заведения<div id="plfPh"></div><input type="file" id="plfF" accept="image/*" hidden></div>
       <label class="pld-f">Ссылка на 2ГИС<input class="pld-in" id="plfG" type="url" inputmode="url" maxlength="500" value="${esc(v0.gis_url || "")}" placeholder="https://2gis.ru/yakutsk/firm/…"></label>
       <label class="pld-f">Адрес (необязательно)<input class="pld-in" id="plfA" maxlength="200" value="${esc(v0.address || "")}" placeholder="пр. Ленина, 1"></label>
       <div class="acts" style="margin-top:14px"><button type="button" class="pl-btn" id="plfOk">${isNew ? "Добавить на карту" : "Сохранить"}</button>${isNew ? "" : `<button type="button" class="pl-btn alt" id="plfPin">${PLI.fly}${p.x == null ? "Поставить точку" : "Переставить точку"}</button>`}<button type="button" class="pl-btn alt" id="plfNo">Отмена</button></div>
@@ -676,11 +730,8 @@
       q("#plfInv").onclick = () => { inviteAll = !inviteAll; q("#plfInv").setAttribute("aria-pressed", inviteAll); };
       setTimeout(() => { const n = q("#plfN"); if (n && plWide()) n.focus(); }, 80);
     }
-    const setFile = f => { if (!f || !(f.type || "").startsWith("image/")) { toast("Нужна картинка"); return; } file = f; q("#plfP").innerHTML = `<img alt="" src="${URL.createObjectURL(f)}">`; };
-    pasteTarget = setFile;
-    q("#plfP").onclick = () => q("#plfF").click(); q("#plfP").onkeydown = e => { if (e.key === "Enter" || e.key === " "){ e.preventDefault(); q("#plfF").click(); } };
-    q("#plfF").onchange = e => { const f = e.target.files[0]; if (f) setFile(f); e.target.value = ""; };
-    bindDrop(q("#plfP"), setFile);
+    const ph = plPhotoEd(q("#plfPh"), q("#plfF"), p);
+    pasteTarget = ph.take;
     q("#plfNo").onclick = () => s.close();
     if (q("#plfPin")) q("#plfPin").onclick = () => { s.close(); if (plSheet) plSheet.s.close(); if (route !== "places") go("places"); setTimeout(() => plMovePin(p), route === "places" ? 50 : 400); };
     if (q("#plfDel")) q("#plfDel").onclick = async () => { if (!confirm(`Удалить «${p.name}» со всеми походами, оценками и меню?`)) return;
@@ -692,7 +743,8 @@
       if (isNew && mode === "been" && !/^\d{4}-\d{2}-\d{2}$/.test(q("#plfD").value)){ toast("Выбери дату похода"); return; }
       const ok = q("#plfOk"); ok.disabled = true; ok.textContent = "Сохраняю…";
       try {
-        const photo = file ? await plUp(file, 1400) : (isNew ? null : v0.photo);
+        const file = ph.file(), path = file ? await plUp(file, 1800) : (isNew ? "" : plPath(v0)), fr = ph.frame();
+        const photo = !path ? null : fr ? path + fr : (file ? path : v0.photo);
         const row = {name: name.slice(0, 120), kind, gis_url: gis || null, address: q("#plfA").value.trim().slice(0, 200) || null, photo};
         let id = p && p.id;
         if (isNew){ let r = await SB.from("places").insert({...row, user_id: ME.id, ...(init.lng != null ? {lng: init.lng, lat: init.lat} : {})}).select().single();
@@ -736,7 +788,7 @@
   function plDrawTop(){
     const el = $("plTop"); if (!el || !PL) return;
     const been = plFiltered().filter(p => !plIsWant(p)), rated = been.filter(p => plN(p.id) > 0);
-    const row = (p, val, sub, cls) => `<button type="button" class="pl-tr" data-plo="${esc(p.id)}"><span class="pl-th">${p.photo ? `<img alt="" loading="lazy" src="${esc(plImg(p))}" onerror="this.remove()">` : ""}${plKindI(p.kind)}</span><span class="t"><b>${esc(p.name)}</b><small>${sub}</small></span><span class="pl-sc ${cls || plCls(val)}">${val == null ? "—" : num1(val)}</span></button>`;
+    const row = (p, val, sub, cls) => `<button type="button" class="pl-tr" data-plo="${esc(p.id)}"><span class="pl-th">${p.photo ? `<img alt="" loading="lazy" src="${esc(plImg(p))}"${plPos(p)} onerror="this.remove()">` : ""}${plKindI(p.kind)}</span><span class="t"><b>${esc(p.name)}</b><small>${sub}</small></span><span class="pl-sc ${cls || plCls(val)}">${val == null ? "—" : num1(val)}</span></button>`;
     const card = (title, list, note) => `<div class="pl-tc"><h3>${title}</h3>${list.length ? list.join("") : `<p class="pld-hint">${note || "Пока не из чего выбрать — нужны оценки."}</p>`}</div>`;
     const nSub = p => { const n = plN(p.id); return `${plKindL(p.kind)} · ${n} ${plural(n, "оценка", "оценки", "оценок")}${plFew(p.id) ? " · мало" : ""}`; };
     const byCrit = (k, dir = -1, take = 3) => been.map(p => ({p, v: plCritRank(p.id, k), c: plCrit(p.id, k)})).filter(x => x.v != null).sort((a, b) => dir * (a.v - b.v)).slice(0, take)
@@ -778,7 +830,7 @@
     const been = PL.places.filter(p => !plIsWant(p)), want = PL.places.filter(plIsWant);
     const lastV = PL.visits.filter(v => plById(v.place_id) && String(v.day).slice(0, 10) <= today()).sort((a, b) => String(b.day).localeCompare(String(a.day)) || String(b.created_at).localeCompare(String(a.created_at)))[0];
     const p = lastV && plById(lastV.place_id), s = p ? plScore(p.id) : null, mm = lastV ? plVM(lastV.id) : [];
-    const last = p ? `<button class="plc-last" data-plgo="${esc(p.id)}" aria-label="Открыть ${esc(p.name)}">${p.photo ? `<img alt="" loading="lazy" src="${esc(plImg(p))}" onerror="this.remove()">` : `<span class="map"></span>`}<span class="k">Последний поход · ${esc(plKindL(p.kind))}</span><b>${esc(p.name)}</b><small>${esc(plAgo(lastV.day))}${mm.length ? ` · ${mm.length} ${plural(mm.length, "человек", "человека", "человек")}` : ""}</small>${mm.length ? avaStack(mm, 6) : ""}<span class="sc ${plCls(s)}">${s == null ? "без оценки" : num1(s)}</span></button>`
+    const last = p ? `<button class="plc-last" data-plgo="${esc(p.id)}" aria-label="Открыть ${esc(p.name)}">${p.photo ? `<img alt="" loading="lazy" src="${esc(plImg(p))}"${plPos(p)} onerror="this.remove()">` : `<span class="map"></span>`}<span class="k">Последний поход · ${esc(plKindL(p.kind))}</span><b>${esc(p.name)}</b><small>${esc(plAgo(lastV.day))}${mm.length ? ` · ${mm.length} ${plural(mm.length, "человек", "человека", "человек")}` : ""}</small>${mm.length ? avaStack(mm, 6) : ""}<span class="sc ${plCls(s)}">${s == null ? "без оценки" : num1(s)}</span></button>`
       : `<p class="a-sub" style="margin:0 0 10px;font-size:13px">Отмечайте на карте, где были, и ставьте оценки: вкус, обслуживание, атмосфера, цена/качество, алкоголь.</p>`;
     const wl = want.sort((a, b) => plWants(b.id).length - plWants(a.id).length).slice(0, 3)
       .map(w => { const n = plWants(w.id).length; return `<button class="plc-want" data-plgo="${esc(w.id)}"><i></i><span>${esc(w.name)}</span><small>${n ? `хотят ${n}` : "хотим"}</small></button>`; }).join("");

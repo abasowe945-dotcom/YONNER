@@ -255,6 +255,30 @@ async function run() {
     for (const k of ["friend", "load", "tier"]) if (f[k] !== old) fails.push(`лента: старая запись выглядит свежей (${k}: ${f[k]})`);
     if (!(f.edit > old)) fails.push("лента: настоящая правка не поднялась " + f.edit);
     errs.forEach(e => fails.push("лента: " + e)); await ctx.close(); }
+  // 6. фото заведения: кадр, ориентация, форма; при любом масштабе страница не разъезжается
+  { const sess = {user: {id: UID, email: "t@t.t"}, access_token: "x"};
+    const {p, ctx, errs} = await page(sess, fixtures(1), "frame");
+    await p.setViewportSize({width: 390, height: 800});
+    await p.evaluate(() => { location.hash = "#places"; }); await p.waitForTimeout(1500);
+    await p.evaluate(() => plForm(plById("pl2")));
+    await p.setInputFiles("#plfF", path.join(ROOT, "icon-512.png")); await p.waitForTimeout(300);
+    const size = () => p.evaluate(() => { const sh = [...document.querySelectorAll(".sh")].pop(), r = sh.querySelector(".plfr").getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height), over: sh.scrollWidth - sh.clientWidth}; });
+    for (const o of ["h", "s", "v"]) for (const s of ["r", "o", "c", "e"]) {
+      await p.click(`#plfPh [data-f="o"][data-v="${o}"]`); await p.click(`#plfPh [data-f="sh"][data-v="${s}"]`);
+      await p.evaluate(() => { const z = document.querySelector("#plfZ"); z.value = 1; z.dispatchEvent(new Event("input", {bubbles: true})); }); const a = await size();
+      await p.evaluate(() => { const z = document.querySelector("#plfZ"); z.value = 3; z.dispatchEvent(new Event("input", {bubbles: true})); }); const b = await size();
+      if (a.w !== b.w || a.h !== b.h || b.over > 0) fails.push(`фото заведения: масштаб ломает страницу (${o}.${s}) ${JSON.stringify([a, b])}`);
+    }
+    await p.locator("#plfP").scrollIntoViewIfNeeded(); const bb = await p.locator("#plfP").boundingBox();
+    await p.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await p.mouse.down(); await p.mouse.move(bb.x + bb.width / 2 + 60, bb.y + bb.height / 2 + 40, {steps: 5}); await p.mouse.up();
+    const pos = await p.evaluate(() => document.querySelector("#plfP img").style.objectPosition);
+    if (pos === "50% 50%") fails.push("фото заведения: не двигается перетаскиванием");
+    const rt = await p.evaluate(() => { const ph = "u/a.jpg#f=v.e.20.80.250", f = plFrame({photo: ph}); return {back: "u/a.jpg" + plFrameStr(f), url: plImg({photo: ph}), old: plFrame({photo: "u/a.jpg"})}; });
+    if (rt.back !== "u/a.jpg#f=v.e.20.80.250" || /#|%23/.test(rt.url) || rt.old !== null) fails.push("фото заведения: кадр не читается " + JSON.stringify(rt));
+    await p.evaluate(() => { document.querySelectorAll(".sh-wrap").forEach(x => x.remove()); sheets.length = 0; plById("pl2").photo = "u/a.jpg#f=v.e.20.80.300"; const d = document.createElement("div"); d.id = "frT"; d.style.width = "360px"; d.innerHTML = plHero(plById("pl2"), false, [], 8, 2, false); document.body.appendChild(d); });
+    const hero = await p.evaluate(() => { const d = document.querySelector("#frT"), r = d.querySelector(".plfr").getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height), over: d.scrollWidth - d.clientWidth}; });
+    if (hero.w !== 270 || hero.h !== 360 || hero.over > 0) fails.push("фото заведения: рамка на странице неверная " + JSON.stringify(hero));
+    errs.forEach(e => fails.push("фото заведения: " + e)); await ctx.close(); }
   await browser.close();
   if (fails.length) { console.error("ПРОВАЛ:\n - " + [...new Set(fails)].join("\n - ")); process.exit(1); }
   console.log("OK: все разделы открылись без ошибок");
