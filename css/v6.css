@@ -638,3 +638,9 @@ body.cs-docked .cs-rgs{grid-template-columns:1fr}
 @media (max-width:600px){.bgi-card{flex-direction:column;align-items:stretch}.bgi-pv{max-width:none}.bgi-pv.sq{align-self:center;width:160px}}
 .v6-rxs{margin:8px 2px 2px;font:700 11px/1.2 Manrope,sans-serif;text-transform:uppercase;letter-spacing:.06em;opacity:.5}
 .v6-rxs:first-of-type{margin-top:2px}
+
+/* 7.25: открытая карточка — правее левого меню, «Назад» не прячется. Фон (#viewBg) остаётся во весь экран */
+@media (min-width:901px){
+  #view.view{left:var(--sbw);transition:left .26s var(--sb-ease)}
+  #view .v-back{left:calc(var(--sbw) + max(16px,(100vw - var(--sbw) - 1300px) / 2 + 16px))}
+}
