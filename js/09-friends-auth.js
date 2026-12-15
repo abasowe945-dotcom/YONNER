@@ -425,17 +425,31 @@
       ${it.desc ? `<p class="sub" style="margin:14px 0 0;max-height:150px;overflow:auto;white-space:pre-line">${esc(it.desc.slice(0, 900))}</p>` : ""}
       ${have ? `<div class="acts" style="margin-top:16px"><button class="ib full" disabled>Уже есть у тебя</button></div>`
         : isSoon(it) ? `<div class="acts" style="margin-top:16px"><button class="ib blue full" data-take="soon">Жду вместе</button></div>`
-        : `<div class="av-lb" style="margin-top:16px">Взять к себе как</div><div class="fi-take">${(g ? [["done", "Прошёл", ICON.medal], ["old", "Играл давно", ICON.medal], ["playing", "Играю", ICON.pad], ["dropped", "Дропнул", ICON.blood], ["future", "Буду проходить", ICON.clock]] : [["done", "Посмотрел", ICON.film], ["old", "Смотрел давно", ICON.film], ...(isSerT(it.type) ? [["playing", "Смотрю", ICON.kino]] : []), ["future", "Буду смотреть", ICON.clock]]).map(([k, l, ic]) => `<button class="fi-t ${k}" data-take="${k}">${ic}<span>${l}</span></button>`).join("")}</div>
-        <div class="fi-drop" id="fiDrop" hidden><label class="f">Почему дропнул <small style="text-transform:none;letter-spacing:0;opacity:.7">по желанию</small><textarea class="in" id="fiDR" rows="2" maxlength="300" placeholder="Надоел гринд, сломался сюжет…"></textarea></label><div class="acts"><button class="ib red" data-take="dropped!">Дропнул</button><button class="ib" id="fiDN">Отмена</button></div></div>`}`);
+        : `<div class="av-lb" id="fiTakeLb" style="margin-top:16px">Взять к себе как</div><div class="fi-take">${(g ? [["done", "Прошёл", ICON.medal], ["old", "Играл давно", ICON.medal], ["playing", "Играю", ICON.pad], ["dropped", "Дропнул", ICON.blood], ["future", "Буду проходить", ICON.clock]] : [["done", "Посмотрел сейчас", ICON.film], ["old", "Смотрел давно", ICON.film], ...(isSerT(it.type) ? [["playing", "Смотрю", ICON.kino]] : []), ["future", "Буду смотреть", ICON.clock]]).map(([k, l, ic]) => `<button class="fi-t ${k}" data-take="${k}">${ic}<span>${l}</span></button>`).join("")}</div>
+        <div class="fi-drop" id="fiDrop" hidden><label class="f">Почему дропнул <small style="text-transform:none;letter-spacing:0;opacity:.7">по желанию</small><textarea class="in" id="fiDR" rows="2" maxlength="300" placeholder="Надоел гринд, сломался сюжет…"></textarea></label><div class="acts"><button class="ib red" data-take="dropped!">Дропнул</button><button class="ib" id="fiDN">Отмена</button></div></div>
+        ${g ? "" : `<div id="fiRateBox" style="margin-top:16px" hidden><div class="av-lb" id="fiRateLb"></div><div id="fiRateW"></div><div class="acts" style="margin-top:14px"><button class="ib blue" id="fiRateOk">Добавить к себе</button><button class="ib" id="fiRateNo">Отмена</button></div></div>`}`}`);
     s.el.querySelector(".qa-top .poster").classList.add("qa-poster");
     const fdN = s.el.querySelector("#fiDN"); if (fdN) fdN.onclick = () => { s.el.querySelector("#fiDrop").hidden = true; s.el.querySelector(".fi-take").hidden = false; };
+    // 7.23: кино «посмотрел / смотрел давно» — сразу шкала оценки, та же, что на странице фильма
+    let rateMode = "";
+    const rBox = s.el.querySelector("#fiRateBox");
+    if (rBox){
+      rBox.querySelector("#fiRateNo").onclick = () => { rBox.hidden = true; s.el.querySelector(".fi-take").hidden = s.el.querySelector("#fiTakeLb").hidden = false; };
+      rBox.querySelector("#fiRateOk").onclick = async e => {
+        const b = e.currentTarget; b.disabled = true;
+        if (await takeFromFriend(it, rateMode, null, wheelVal("fiRate"))) s.close(); else b.disabled = false; };
+    }
     s.el.querySelectorAll("[data-take]").forEach(b => b.onclick = async () => {
+      if (rBox && (b.dataset.take === "done" || b.dataset.take === "old")){
+        rateMode = b.dataset.take; s.el.querySelector(".fi-take").hidden = s.el.querySelector("#fiTakeLb").hidden = true; rBox.hidden = false;
+        rBox.querySelector("#fiRateLb").textContent = (rateMode === "old" ? "Смотрел давно" : "Посмотрел сейчас") + " — твоя оценка";
+        rBox.querySelector("#fiRateW").innerHTML = wheelHTML("fiRate", null); wireWheel("fiRate"); return; }
       if (b.dataset.take === "dropped"){ s.el.querySelector(".fi-take").hidden = true; s.el.querySelector("#fiDrop").hidden = false; setTimeout(() => s.el.querySelector("#fiDR").focus(), 30); return; }
       s.el.querySelectorAll("[data-take]").forEach(x => x.disabled = true); b.classList.add("busy");
       const mode = b.dataset.take === "dropped!" ? "dropped" : b.dataset.take, reason = mode === "dropped" ? s.el.querySelector("#fiDR").value.trim() : "";
       const id = await takeFromFriend(it, mode, reason); if (id){ s.close(); if (b.dataset.take === "done" || b.dataset.take === "old") setTimeout(() => { if (!FV) openItem(id); else toast("Оценку поставишь в своей карточке"); }, 120); } else s.el.querySelectorAll("[data-take]").forEach(x => x.disabled = false); });
   }
-  async function takeFromFriend(it, mode, reason){
+  async function takeFromFriend(it, mode, reason, rating){
     if (!db) return false;
     if (myKeys().hasIt(it)){ toast("Уже есть у тебя"); return false; }
     const keep = ["title", "type", "genre", "desc", "year", "release", "coverPos", "epTotal", "seasons", "seasonEps", "originalTitle", "director", "country", "duration", "steamId", "kpId"];
@@ -446,13 +460,14 @@
     if (st === "done" || st === "dropped"){ if (isGame(it)) body.addedDone = true;
       if (old) body.noDate = true; else { body.date = today(); if (isGame(it)) body.finishedAt = today(); } }
     if (st === "dropped") body.dropReason = reason || null;
+    if (rating != null) body.rating = rating;
     if (st === "playing") body.date = today();
     if (soon){ body.releaseDate = it.releaseDate; if (it.releasePrec) body.releasePrec = it.releasePrec; }
     keep.forEach(k => { if (it[k] != null) body[k] = it[k]; });
     if (it.cover && assets){
       try { const r = await fetch(publicUrl(it.cover)); if (!r.ok) throw 0; const bl = await r.blob(); body.cover = (await assets.upload(bl, {type: bl.type || "image/jpeg"})).id; } catch(e){ delete body.coverPos; }
     }
-    try { const {id} = await db.collection("items").add(body); toast(soon ? `${it.title} — ждёшь вместе` : st === "done" ? `${it.title} — ${isGame(it) ? "в пройденных" : "в просмотренных"}` : st === "dropped" ? `${it.title} — в дропе` : st === "playing" ? `${it.title} — ${isGame(it) ? "играешь" : "смотришь"}` : `${it.title} — в «${isGame(it) ? "Список желаемого" : "На будущее"}»`); return id; } catch(e){ toast("Не сохранилось"); return false; }
+    try { const {id} = await db.collection("items").add(body); toast(soon ? `${it.title} — ждёшь вместе` : st === "done" ? `${it.title} — ${isGame(it) ? "в пройденных" : "в просмотренных"}${rating != null ? `, оценка ${num1(rating)}` : ""}` : st === "dropped" ? `${it.title} — в дропе` : st === "playing" ? `${it.title} — ${isGame(it) ? "играешь" : "смотришь"}` : `${it.title} — в «${isGame(it) ? "Список желаемого" : "На будущее"}»`); return id; } catch(e){ toast("Не сохранилось"); return false; }
   }
 
   function coopRoulette(kind){

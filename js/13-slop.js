@@ -48,7 +48,7 @@
         const ok = r => r && !r.error ? r.data || [] : [];
         SL = {games: (g.data || []).map(slNorm), marks: ok(m), status: ok(s), comments: ok(c), plans: ok(pl), pmembers: ok(pm), tiers: ok(tr), polls: ok(po).map(x => ({...x, game_ids: Array.isArray(x.game_ids) ? x.game_ids : []})), pvotes: ok(pv)}; slErr = false;
       } catch(e){ slErr = true; logErr("загрузка СЛОПа", e); }
-      slLoading = null; slRefresh(); return SL;
+      slLoading = null; slRefresh(); slShelfSync(); return SL;
     })();
     return slLoading;
   }
@@ -383,6 +383,8 @@
           <div class="slp-c-dl">${dl}${ftpAdd}</div>
           <div class="slp-c-want"><button class="slp-want${mineW ? " on" : ""}" type="button" data-sl="${out ? "want" : "wait"}" aria-pressed="${mineW}">${mineW ? SLI.check : out ? SLI.hand : SLI.clock}${out ? "ХОЧУ ПОИГРАТЬ" : "ЖДУ"}</button>
             <div class="slp-ppl">${want.length ? want.map(u => `<span class="slp-pp">${avaHTML(profOf(u), "sm")}${esc(u === ME.id ? "Ты" : profOf(u).nick || "?")}</span>`).join("") : `<em>${out ? "Пока никто не отметился. Нажми — и остальные увидят, с кем собираться." : "Пока никто не ждёт. Нажми «Жду» — игра появится и в твоей коллекции."}</em>`}</div></div>
+          ${!out && own ? (ftp || steam ? `<button class="slp-btn pri" type="button" data-sl="released">${SLI.flag} Вышла</button>`
+            : `<button class="slp-btn" type="button" disabled style="opacity:.45;cursor:default">${SLI.flag} Вышла</button><small class="slp-tby">Кнопка включится, когда добавишь ссылку FreeTP или Steam.</small>`) : ""}
           ${slCardExtra(g, out)}
         </div>
       </div>
@@ -426,6 +428,8 @@
       else if (a === "tiers") slTierSheet();
       else if (a === "want") slToggleWant(id);
       else if (a === "wait") slToggleWait(id);
+      else if (a === "released"){ if (b.dataset.sure){ b.disabled = true; slRelease(id); }
+        else { b.dataset.sure = "1"; const was = b.innerHTML; b.textContent = "Точно вышла? Нажми ещё раз"; setTimeout(() => { if (b.isConnected){ delete b.dataset.sure; b.innerHTML = was; } }, 4000); } }
       else if (a === "csend") slSendComment();
       else if (a === "ftp") slFtpPaste(id);
       else if (a === "ftpsave"){ const i = $("slFtpIn"); slFtpSave(id, i ? i.value : ""); }
@@ -440,6 +444,26 @@
       if (e.target.id === "slCIn"){ e.preventDefault(); slSendComment(); } else if (e.target.id === "slNote"){ e.preventDefault(); e.target.blur(); } });
     ov.addEventListener("focusout", e => { if (e.target.id !== "slNote" || !slOpenId) return; const v = e.target.value.trim().slice(0, 140) || null, cur = SL.status.find(s => s.game_id === slOpenId && s.user_id === ME.id);
       if (cur && (cur.note || null) !== v) slPatchStatus(slOpenId, {note: v}); });
+  }
+  // 7.23: «Вышла» — дата релиза становится сегодняшней, игра уезжает из ожиданий в библиотеку
+  async function slRelease(id){
+    const g = slGame(id); if (!g || !ME || g.user_id !== ME.id || slOut(g)) return;
+    if (!slHttp(g.freetp_url) && !g.steam_id){ toast("Сначала добавь ссылку FreeTP или Steam"); return; }
+    const row = {release_date: today(), release_prec: "day", tba: false, updated_at: now()};
+    const {error} = await SB.from("slop_games").update(row).eq("id", id).select().single();
+    if (error){ logErr("СЛОП: отметка «Вышла»", error); toast("Не сохранилось, попробуй ещё раз"); slDrawCard(true); return; }
+    Object.assign(g, row); slRefresh(); slShelfSync();
+    try { SND.click("soft"); } catch(_){ /* ожидаемо: звук недоступен */ } toast(`${g.title} — вышла, теперь в библиотеке СЛОПа`);
+  }
+  // у кого игра лежит в «Жду» с примерной датой («2026 год»), тому ставим настоящую. Без updatedAt — в ленту это не попадает
+  async function slShelfSync(){
+    if (!db || !SL) return;
+    for (const it of [...MYITEMS]){
+      if (!it.slopId || it.status !== "soon") continue;
+      const g = slGame(it.slopId); if (!g || !slOut(g) || g.release_prec !== "day" || !g.release_date) continue;
+      if (relPrec(it) === "day" && it.releaseDate && it.releaseDate <= g.release_date) continue;
+      try { await db.doc("items/" + it.id).update({releaseDate: g.release_date, releasePrec: null}); } catch(e){ logErr("СЛОП: дата релиза в коллекции", e); }
+    }
   }
   let slFtpEdit = null;
   const slFtpUrl = t => { t = String(t || "").trim(); const m = t.match(/https?:\/\/[^\s"'<>]+/i); return slHttp(m ? m[0] : /^[\w.-]+\.[a-z]{2,}\/\S*$/i.test(t) ? "https://" + t : ""); };
