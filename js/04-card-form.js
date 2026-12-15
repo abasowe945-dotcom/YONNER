@@ -1,10 +1,12 @@
   // ================= карточка =================
+  let cardBack = null; // 7.24: карточку открыли из ленты с переходом на полку друга — после закрытия возвращаемся
   function closeView(){
     FULL_ID = null;
     fxSeen = null;
     $("view").hidden = true; $("view").innerHTML = ""; $("viewBg").hidden = true; $("viewBg").innerHTML = ""; openId = null; pasteTarget = null;
     document.body.classList.remove("view-open");
     document.body.dataset.theme = (ROUTES[route] || ROUTES.games).theme;
+    if (cardBack){ const h = cardBack; cardBack = null; if (location.hash === h) history.back(); }
   }
   function useWorld(it){ viewTheme = isGame(it) ? "games" : "kino"; document.body.dataset.theme = viewTheme; }
   function showView(html, it){
@@ -87,12 +89,12 @@
             : `<div class="s-banner empty">${esc(it.title)}<div class="lbl">${lbl}</div></div>`}
           ${whoHTML(it)}
           <h3 class="s-desc-h">Об этой игре</h3>
-          <div class="s-desc">${it.desc ? esc(it.desc) : `<span style="color:var(--s-faint)">Описания нет. Нажми на карандаш и вставь его со страницы игры в Steam.</span>`}</div>
+          <div class="s-desc">${it.desc ? esc(it.desc) : `<span style="color:var(--s-faint)">${FV ? "Описания нет." : "Описания нет. Нажми на карандаш и вставь его со страницы игры в Steam."}</span>`}</div>
           <div class="s-blocks">
             ${staleBox(it)}${cbox}${tbox}
             ${canWrite ? `<div class="s-rate"><div class="lb">Моя оценка · тяни, сохранится само</div>${wheelHTML("vRate", it.rating)}</div>` : typeof it.rating === "number" ? `<div class="s-meter"><div class="n ${rateCls(it.rating)}">${num1(it.rating)}<small>/10</small></div>
-              <div><div class="lb">Моя оценка</div><div class="segs ${rateCls(it.rating)}">${Array.from({length:10},(_,i) => `<i class="${i < Math.round(it.rating) ? "on" : ""}"></i>`).join("")}</div><div class="rv">${review(it.rating)}</div></div></div>` : ""}
-            <div><h3 class="s-desc-h">Мои заметки</h3><div class="s-desc">${it.note ? esc(it.note) : `<span style="color:var(--s-faint)">Пусто.</span>`}</div></div>
+              <div><div class="lb">${FV ? "Оценка " + esc(frNick(FV)) : "Моя оценка"}</div><div class="segs ${rateCls(it.rating)}">${Array.from({length:10},(_,i) => `<i class="${i < Math.round(it.rating) ? "on" : ""}"></i>`).join("")}</div><div class="rv">${review(it.rating)}</div></div></div>` : ""}
+            <div><h3 class="s-desc-h">${FV ? "Заметки" : "Мои заметки"}</h3><div class="s-desc">${it.note ? esc(it.note) : `<span style="color:var(--s-faint)">Пусто.</span>`}</div></div>
             ${shotsHTML(it)}
           </div>
         </div>
@@ -125,7 +127,7 @@
     const meta = [it.year, KTYPES[it.type], gs.slice(0,3).join(", "), it.duration].filter(Boolean);
     const facts = [["Год", it.year], ["Страна", it.country], ["Режиссёр", it.director], ["Сценарий", it.writer], ["Длительность", it.duration],
       ["Премьера в мире", it.premiereWorld], ["Премьера в России", it.premiereRu], ["Бюджет", it.budget], ["Сборы в мире", it.boxWorld],
-      ["Моя оценка", typeof it.rating === "number" ? `${num1(it.rating)} / 10` : null], ["Тип", KTYPES[it.type]], [kinoDateLabel(it), it.noDate && ["done","played"].includes(it.status) ? "давно, без даты" : fmtDate(itemDate(it))]].filter(f => f[1]);
+      [FV ? "Оценка " + frNick(FV) : "Моя оценка", typeof it.rating === "number" ? `${num1(it.rating)} / 10` : null], ["Тип", KTYPES[it.type]], [kinoDateLabel(it), it.noDate && ["done","played"].includes(it.status) ? "давно, без даты" : fmtDate(itemDate(it))]].filter(f => f[1]);
     showView(`
       <div class="k-hero">
         <div class="k-hcol"><div class="pwrap">${posterHTML(it, {id:"heroPoster", editable: canWrite && !!assets, rate:false, eager:true})}<div class="gfx" id="gfx"></div></div>
@@ -133,7 +135,7 @@
         <div class="k-glass" style="position:relative">
           <h2 class="k-title">${esc(it.title)}</h2>
           ${it.originalTitle || it.age ? `<div class="k-orig">${it.originalTitle ? `<span>${esc(it.originalTitle)}</span>` : ""}${it.age ? `<span class="k-age">${esc(it.age)}</span>` : ""}</div>` : ""}
-          ${typeof it.rating === "number" || it.kpRating ? `<div class="k-score">${typeof it.rating === "number" ? `<span class="lg ${rateCls(it.rating)}">${esc(nickShort())}</span><span class="v">${num1(it.rating)}<small>/10</small></span>` : ""}
+          ${typeof it.rating === "number" || it.kpRating ? `<div class="k-score">${typeof it.rating === "number" ? `<span class="lg ${rateCls(it.rating)}">${esc(FV ? frNick(FV).toUpperCase().slice(0, 8) : nickShort())}</span><span class="v">${num1(it.rating)}<small>/10</small></span>` : ""}
             ${it.kpRating ? `<span class="k-kp"><span class="lg">КП</span><span class="v" style="font-size:24px">${num1(it.kpRating)}</span></span>` : ""}</div>` : ""}
           <div class="k-meta">${meta.map((m,i) => (i ? "<i></i>" : "") + `<span>${esc(m)}</span>`).join("")}</div>
           ${canWrite ? `<div class="k-rate"><div class="lb">Моя оценка</div>${wheelHTML("vRate", it.rating)}</div>` : ""}

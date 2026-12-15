@@ -416,7 +416,7 @@
     const g = isGame(it), have = myKeys().hasIt(it);
     const st = isFuture(it) ? "На будущее" : isSoon(it) ? (g ? "Ждёт релиз" : "Ждёт премьеру") : g ? GSTATUS[gStatus(it.status)] : kLab(it).l;
     const dates = [it.date && !isFuture(it) ? `начал ${fmtDate(it.date)}` : "", it.finishedAt ? `закончил ${fmtDate(it.finishedAt)}` : "", it.releaseDate ? `выход ${relLabel(it)}` : (it.release ? `выход ${it.release}` : "")].filter(Boolean).join(" · ");
-    const s = openSheet(`<div class="qa-top">${posterHTML(it, {tgt:false})}<div><h3>${esc(it.title)}</h3>
+    const s = openSheet(`<div class="qa-top"><div class="fi-pc">${posterHTML(it, {tgt:false})}<button type="button" class="ib fi-open" id="fiOpen">Открыть карточку</button></div><div><h3>${esc(it.title)}</h3>
         <p class="sub">${esc([g ? "Игра" : KTYPES[it.type], it.year, genres(it).slice(0, 3).join(", ")].filter(Boolean).join(" · "))}</p>
         <p class="sub" style="margin-top:8px">${avaHTML(profOf(uid), "xs")} <b style="color:inherit">${esc(frNick(uid))}</b>: ${esc(st)}${typeof it.rating === "number" ? ` · оценка <b style="color:inherit">${num1(it.rating)}</b>` : ""}${it.tier ? ` · тир ${esc(it.tier)}` : ""}</p>
         ${dates ? `<p class="sub" style="margin-top:4px">${esc(dates)}</p>` : ""}
@@ -429,6 +429,8 @@
         <div class="fi-drop" id="fiDrop" hidden><label class="f">Почему дропнул <small style="text-transform:none;letter-spacing:0;opacity:.7">по желанию</small><textarea class="in" id="fiDR" rows="2" maxlength="300" placeholder="Надоел гринд, сломался сюжет…"></textarea></label><div class="acts"><button class="ib red" data-take="dropped!">Дропнул</button><button class="ib" id="fiDN">Отмена</button></div></div>
         ${g ? "" : `<div id="fiRateBox" style="margin-top:16px" hidden><div class="av-lb" id="fiRateLb"></div><div id="fiRateW"></div><div class="acts" style="margin-top:14px"><button class="ib blue" id="fiRateOk">Добавить к себе</button><button class="ib" id="fiRateNo">Отмена</button></div></div>`}`}`);
     s.el.querySelector(".qa-top .poster").classList.add("qa-poster");
+    s.el.querySelector("#fiOpen").onclick = () => openCardFrom(uid, it);
+    s.el.querySelector(".qa-poster").addEventListener("click", e => { if (!e.target.closest(".ln,a,button")) openCardFrom(uid, it); });
     const fdN = s.el.querySelector("#fiDN"); if (fdN) fdN.onclick = () => { s.el.querySelector("#fiDrop").hidden = true; s.el.querySelector(".fi-take").hidden = false; };
     // 7.23: кино «посмотрел / смотрел давно» — сразу шкала оценки, та же, что на странице фильма
     let rateMode = "";
@@ -448,6 +450,15 @@
       s.el.querySelectorAll("[data-take]").forEach(x => x.disabled = true); b.classList.add("busy");
       const mode = b.dataset.take === "dropped!" ? "dropped" : b.dataset.take, reason = mode === "dropped" ? s.el.querySelector("#fiDR").value.trim() : "";
       const id = await takeFromFriend(it, mode, reason); if (id){ s.close(); if (b.dataset.take === "done" || b.dataset.take === "old") setTimeout(() => { if (!FV) openItem(id); else toast("Оценку поставишь в своей карточке"); }, 120); } else s.el.querySelectorAll("[data-take]").forEach(x => x.disabled = false); });
+  }
+  // 7.24: из мини-окна — на полную карточку. Есть у тебя — своя, нет — карточка друга (только просмотр), «Назад» вернёт туда, где был
+  function openCardFrom(uid, it){
+    const mine = MYITEMS.find(x => sameIt(x, it)), kind = isGame(it) ? "games" : "kino", id = mine ? mine.id : it.id;
+    const hash = mine ? (FV ? "#" + kind : "") : (FV === uid ? "" : `#fv:${uid}:${kind}`);
+    sheets.slice().forEach(x => x.close());
+    if (!hash){ openFull(id); return; }
+    window.addEventListener("hashchange", () => { openFull(id); cardBack = location.hash; }, {once: true});
+    location.hash = hash;
   }
   async function takeFromFriend(it, mode, reason, rating){
     if (!db) return false;

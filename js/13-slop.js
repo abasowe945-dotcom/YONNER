@@ -126,7 +126,7 @@
     if (!ME){ m.innerHTML = `<div class="slp-empty" style="margin-top:30px"><b>Нужно войти</b>СЛОП — общий список кооп-игр для своих.</div>`; delete m.dataset.built; return; }
     if (!m.dataset.built){
       m.dataset.built = "1";
-      m.innerHTML = `<section class="slp-hero">
+      m.innerHTML = `<div class="slp-cols"><div class="slp-col"><section class="slp-hero">
           <div><span class="slp-kick">${SLI.users} кооп с друзьями</span><h1>СЛОП</h1><p>Собрались, выбрали, сколько вас, — и видите всё, во что можно зарубиться вместе.</p></div>
           <div class="slp-hero-a"><button class="slp-btn" data-sl="cal" type="button">${SLI.cal} Календарь</button><button class="slp-btn" data-sl="tiers" type="button">${SLI.tiers} Тир-лист</button><button class="slp-btn" data-sl="roul" type="button">${SLI.dice} Не можем выбрать</button><button class="slp-btn pri" data-sl="add" type="button">${SLI.plus} Добавить игру</button></div>
           <div class="slp-n" role="group" aria-label="Сколько игроков"><span class="slp-n-l">Сколько вас?</span>${SL_N.map(([k, s]) => `<button class="slp-chip" type="button" data-sl-n="${k}" aria-pressed="false">${k === "all" ? "Все" : k === "5-8" ? "5–8" : k}<small>${s}</small></button>`).join("")}</div>
@@ -141,7 +141,8 @@
           <div class="slp-who slp-gen" id="slGen"></div>
           <div class="slp-grid" id="slGrid"></div>
         </section>
-        <section class="slp-sec" id="slFeedSec"><header><h2>Что происходит</h2><span>последние события раздела</span></header><div class="slp-feed" id="slFeed"></div></section>`;
+        </div>
+        <section class="slp-sec slp-side" id="slFeedSec"><header><h2>Что происходит</h2><span>последние события раздела</span></header><div class="slp-feed" id="slFeed"></div></section></div>`;
       $("slQ").value = slS.q; $("slSort").value = slS.sort;
       slWire(m);
     }
@@ -180,9 +181,10 @@
     $("slGen").innerHTML = gl.length ? `<span>Жанры:</span>` + gshow.map(e => `<button class="slp-wc" type="button" data-sl-gen="${esc(e.k)}" aria-pressed="${slS.gen.has(e.k)}">${esc(e.l)}<i>${e.n}</i></button>`).join("") + (gl.length > gshow.length ? `<button class="slp-wc more" type="button" data-sl="genall">Ещё ${gl.length - gshow.length}</button>` : slS.genAll && gl.length > GMAX ? `<button class="slp-wc more" type="button" data-sl="genall">Свернуть</button>` : "") + (slS.gen.size ? `<button class="slp-wc more" type="button" data-sl="genclr">Сбросить</button>` : "") : "";
     slDrawGrid();
     // лента раздела
-    const ev = slEvents().slice(0, 12);
+    const ev = slEvents().slice(0, 60), feedTop = $("slFeed").scrollTop; // на узком экране CSS показывает только первые 12
     $("slFeedSec").hidden = !ev.length;
     $("slFeed").innerHTML = ev.map(e => `<button class="slp-fe" type="button" data-sg="${esc(e.id)}">${e.uid ? avaHTML(profOf(e.uid), "sm") : `<i class="ic">${SLI.spark}</i>`}<span class="tx">${e.uid ? `<b>${esc(e.uid === ME.id ? "Ты" : profOf(e.uid).nick || "кто-то")}</b> ${esc(e.verb)} <b>${esc(e.title)}</b>${e.vd ? ` · ${esc(SL_VD[e.vd].toLowerCase())}` : ""}` : `<b>${esc(e.title)}</b> вышла — можно играть`}</span><time>${esc(slAgo(e.ts))}</time></button>`).join("");
+    $("slFeed").scrollTop = feedTop;
   }
   const slWaitCard = (g, i) => { const ws = slMarks(g.id, "wait"), mine = ws.includes(ME.id), p = profOf(g.user_id);
     return `<article class="slp-w" data-sg="${esc(g.id)}" style="--i:${Math.min(i, 8)}" tabindex="0" role="button" aria-label="${esc(g.title)}">

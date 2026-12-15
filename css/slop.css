@@ -430,3 +430,20 @@ body.slp-open .tabbar{transform:translate(-50%,170%)}
 .slp-conf{position:fixed;inset:0;z-index:96;pointer-events:none;overflow:hidden}
 .slp-conf i{position:absolute;top:-20px;display:block}
 @media (max-width:820px){.sltl-r{grid-template-columns:70px minmax(0,1fr);min-height:78px}.sltl-z{min-height:78px}.sltl-i{width:44px}.sltl-i.ghost{margin:-33px 0 0 -22px}.sltl-l b{font-size:17px}.sltl-l span{font-size:10.5px}.slp-ch{grid-template-columns:1fr}.slp-po-i{width:104px}.slp-po-g{gap:12px}.slp-upc b{max-width:130px}}
+
+/* 7.24: «Что происходит» — колонка справа на широком экране, крутится сама */
+.slp-feed .slp-fe:nth-child(n+13){display:none}
+@media (min-width:1280px){
+  .slp-main{max-width:1704px}
+  .slp-cols{display:grid;grid-template-columns:minmax(0,1320px) clamp(280px,21vw,330px);justify-content:center;gap:22px;align-items:start}
+  .slp-cols:has(> .slp-side[hidden]){grid-template-columns:minmax(0,1320px)}
+  .slp-col{min-width:0}
+  .slp-sec.slp-side{margin-top:0;position:sticky;top:calc(var(--ghh,64px) + 14px);display:flex;flex-direction:column;min-width:0;max-height:calc(100vh - var(--ghh,64px) - 28px);max-height:calc(100dvh - var(--ghh,64px) - 28px);padding:16px 8px 8px;border:1px solid var(--sl-line);border-radius:22px;background:var(--sl-cell)}
+  .slp-sec.slp-side > header{flex-direction:column;align-items:flex-start;gap:4px;margin:0 8px 12px}
+  .slp-side .slp-feed{grid-template-columns:minmax(0,1fr);align-content:start;gap:6px;min-height:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.18) transparent}
+  .slp-side .slp-feed .slp-fe{display:grid;grid-template-columns:24px minmax(0,1fr);gap:2px 10px;align-items:start}
+  .slp-side .slp-fe:hover{transform:none}
+  .slp-side .slp-fe > :first-child{grid-row:span 2}
+  .slp-side .slp-fe > span.tx{white-space:normal;overflow-wrap:anywhere}
+  .slp-side .slp-fe time{grid-column:2}
+}

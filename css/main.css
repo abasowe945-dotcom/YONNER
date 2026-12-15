@@ -3579,3 +3579,7 @@ html:has(body.view-open),body.view-open{overflow:hidden}
 .sh .kw{margin:0 0 14px}
 @media (max-width:520px){ .kw-row{grid-template-columns:minmax(0,1fr);gap:5px} .kw-l{min-height:0} }
 .kw .fr-ava{width:26px;height:26px;border-radius:7px;font-size:12px;display:inline-grid}
+
+/* 7.24: мини-окно из ленты — кнопка «Открыть карточку» под постером */
+.qa-top .fi-pc{flex:none;width:120px;display:grid;gap:8px;align-content:start}
+.fi-pc .ib.fi-open{width:100%;min-width:0;padding:8px 6px;font-size:12.5px;line-height:1.2}
