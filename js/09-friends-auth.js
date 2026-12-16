@@ -296,8 +296,26 @@
     const blob = await new Promise(ok => c.toBlob(ok, "image/jpeg", .9));
     return (await put(blob, {type: "image/jpeg"})).id;
   }
+  // ---- 7.26: свои действия, убранные из ленты (profiles.cosm.fhide). Прячется только строчка в ленте: игра, пост, оценка остаются
+  const FH_MAX = 300;
+  const fhList = c => c && Array.isArray(c.fhide) ? c.fhide : [];
+  // ключ действия: правка обложки или оценки его не меняет, а новый статус, дата или серия — это уже новое действие
+  function actKey(e){
+    if (e.soc || e.slop) return `${e.soc ? "s|" + e.ref : "l|" + e.slop}|${new Date(e.ts).toISOString()}`;
+    if (e.rd) return `r|${e.rd.id}|${e.rd.status || ""}|${e.rd.doneAt || ""}`;
+    const it = e.it; if (!it) return `j|${e.uid}`;
+    return `i|${it.id}|${it.status || ""}|${String(it.finishedAt || it.date || "").slice(0, 10)}|${!isGame(it) && it.status === "playing" ? +it.epWatched || 0 : ""}`;
+  }
+  const fhOf = uid => { const p = FR && FR.profiles.find(x => x.user_id === uid), a = fhList(p && p.cosm); return ME && uid === ME.id ? [...a, ...fhList(MEP && MEP.cosm)] : a; };
+  // возвращает проверку «показывать ли действие»; наборы считаются один раз на отрисовку
+  function actShown(){ const c = new Map(); return (uid, e) => { let s = c.get(uid); if (!s) c.set(uid, s = new Set(fhOf(uid))); return !s.size || !s.has(actKey(e)); }; }
+  const actHide = key => saveProf({cosm: {...((MEP && MEP.cosm) || {}), fhide: [...new Set([...fhOf(ME.id), key])].slice(-FH_MAX)}});
   async function saveProf(patch){
     patch = avaKeep(patch);
+    // оформление пишется целиком — не затираем то, что убрали из ленты с другого устройства
+    if (patch.cosm){ const {data} = await SB.from("profiles").select("cosm").eq("user_id", ME.id).maybeSingle();
+      const all = [...new Set([...fhList(data && data.cosm), ...fhOf(ME.id), ...fhList(patch.cosm)])].slice(-FH_MAX);
+      if (all.length) patch = {...patch, cosm: {...patch.cosm, fhide: all}}; }
     const row = {user_id: ME.id, nick: NICK, ...patch};
     let {error} = await SB.from("profiles").upsert(row);
     if (error && /avatar_full|ava_cfg|cosm/.test(error.message || "")){ const onlyCosm = Object.keys(patch).every(k => k === "cosm"); ["avatar_full", "ava_cfg", "cosm"].forEach(k => { delete row[k]; delete patch[k]; });

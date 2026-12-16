@@ -30,7 +30,7 @@
     root.addEventListener("pointerup", end);
     root.addEventListener("pointercancel", end);
   }
-  dragger($("aMain"), {zoneSel: "[data-day]", canStart: () => canWrite && route === "calendar", onClick: (id, el) => { if (route !== "calendar") return; const it = items.find(i => i.id === id), d = it && itemDate(it); if (d && el && el.querySelector(".c-more")) calDaySheet(d); else openItem(id); },
+  dragger($("aMain"), {zoneSel: "[data-day]", canStart: () => canWrite && route === "calendar", onClick: (id, el) => { if (route !== "calendar" || calPhone()) return; const it = items.find(i => i.id === id), d = it && itemDate(it); if (d && el && el.querySelector(".c-more")) calDaySheet(d); else openItem(id); },
     onDrop: async (id, z) => {
       const it = items.find(i => i.id === id); if (!it) return;
       const day = z.dataset.day, field = relOn(it) ? "releaseDate" : "date";

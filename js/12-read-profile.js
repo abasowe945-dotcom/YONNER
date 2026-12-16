@@ -37,7 +37,7 @@
   }
   function miniFeed(n){
     if (!FR || !ME) return "";
-    const ev = FR.items.filter(i => i.uid !== ME.id && i._upd).sort((a, b) => b._upd.localeCompare(a._upd)).slice(0, n);
+    const ok = actShown(), ev = FR.items.filter(i => i.uid !== ME.id && i._upd && ok(i.uid, {it: i})).sort((a, b) => b._upd.localeCompare(a._upd)).slice(0, n);
     return ev.length ? ev.map(i => `<button class="mini-f" data-fi="${esc(i.uid + "/" + i.id)}">${posterHTML(i, {rate:false, tgt:false, badge:false})}<span><b>${esc(i.title)}</b><small>${esc(frNick(i.uid))} ${verbOf(i)} · ${agoTs(i._upd)}</small></span>${avaHTML(profOf(i.uid), "xs")}</button>`).join("")
       : `<p class="a-sub" style="margin:0;font-size:13px">Пока тихо.</p>`;
   }
@@ -666,8 +666,8 @@
       const st = rNorm(r.status), d = isoDay(st === "plan" ? r.createdAt : r.updatedAt || r.createdAt);
       if (d) ev.push({rd: r, uid: r.uid, d, ts: r._upd || "", verb: st === "done" ? "прочитал" : st === "reading" ? "читает" : st === "dropped" ? "бросил" : "хочет прочитать"});
     }
-    const td = today();
-    return ev.filter(e => e.d <= td).sort((a, b) => b.d.localeCompare(a.d) || b.ts.localeCompare(a.ts));
+    const td = today(), ok = actShown();
+    return ev.filter(e => e.d <= td && ok(e.uid, e)).sort((a, b) => b.d.localeCompare(a.d) || b.ts.localeCompare(a.ts));
   }
   const pfFeedRow = (e, showWho) => {
     const t = e.rd ? e.rd.title : e.it.title, r = e.it && typeof e.it.rating === "number" && /прошёл|дропнул|посмотрел|бросил/.test(e.verb) ? `<span class="r ${rateCls(e.it.rating)}">${num1(e.it.rating)}</span>` : "";
@@ -981,8 +981,8 @@
     if (SL && ME) slEvents().filter(e => e.uid && Date.now() - Date.parse(e.ts) < 30 * 864e5).slice(0, 40).forEach(e => evs.push({join: true, slop: e.id, uid: e.uid, ts: new Date(e.ts).toISOString(), verb: e.verb === "добавил игру" ? "добавил в СЛОП" : e.verb, title: e.title}));
     socEvents().forEach(e => evs.push(e));
     evs.sort((x, y) => String(y.ts).localeCompare(String(x.ts)));
-    const groups = [];
-    for (const e of evs){ const g = groups[groups.length - 1];
+    const groups = [], ok = actShown();
+    for (const e of evs.filter(e => ok(e.uid, e))){ const g = groups[groups.length - 1];
       if (g && g.uid === e.uid && (!e.join || e.slop || e.soc) && (!g.ev[0].join || g.ev[0].slop || g.ev[0].soc) && Date.parse(g.ev[g.ev.length - 1].ts) - Date.parse(e.ts) < 6 * 36e5) g.ev.push(e);
       else groups.push({uid: e.uid, ts: e.ts, d: localDate(new Date(e.ts)), ev: [e]}); }
     return groups;
@@ -999,13 +999,19 @@
     return {html: lines.slice(0, max).map(l => `<li><span class="vb">${esc(l.verb)}</span>${l.ev[0].join ? "" : ` ${l.ev.slice(0, 2).map(e => `<b>${esc(evTitle(e))}</b>`).join(", ")}${l.ev.length > 2 ? ` <em>и ещё ${l.ev.length - 2}</em>` : ""}`}</li>`).join(""), more: Math.max(0, lines.length - max)};
   }
   const FEED_SHOW = 5;
+  // крестик только у своих действий
+  const fgDel = e => ME && e.uid === ME.id ? `<button type="button" class="fg-del" data-fdel="${esc(actKey(e))}" title="Убрать из ленты" aria-label="Убрать из ленты">${ICON.x}</button>` : "";
+  document.addEventListener("click", async e => { const b = e.target.closest && e.target.closest("[data-fdel]"); if (!b || !ME) return; e.preventDefault();
+    if (!confirm("Убрать это действие из ленты? Сама игра, фильм, пост или оценка останутся на месте.")) return;
+    b.disabled = true;
+    if (await actHide(b.dataset.fdel)){ const w = b.closest(".fgs-w"); if (w) w.remove(); toast("Убрано из ленты"); } else b.disabled = false; });
   function feedGroupHTML(g, i){
     const p = profOf(g.uid), shown = g.ev.slice(0, FEED_SHOW), rest = g.ev.length - shown.length;
-    const li = e => { const r = evRate(e);
-      return e.soc ? `<li class="fg-e"><time>${esc(feedTime(e.ts))}</time><button class="fg-t" data-actref="${esc(e.ref || "")}"><span class="vb">${esc(e.verb)}</span>${e.title ? ` <b>${esc(e.title)}</b>` : ""}${e.verb.includes(e.tag) ? "" : ` <em>${esc(e.tag)}</em>`}${e.q ? `<small class="fg-q">«${esc(e.q)}»</small>` : ""}</button></li>`
-        : e.slop ? `<li class="fg-e"><time>${esc(feedTime(e.ts))}</time><button class="fg-t" data-slopgo="${esc(e.slop)}"><span class="vb">${esc(e.verb)}</span> <b>${esc(e.title)}</b> <em>СЛОП</em></button></li>`
+    const li = e => { const r = evRate(e), del = fgDel(e), cls = del ? "fg-e own" : "fg-e";
+      return e.soc ? `<li class="${cls}"><time>${esc(feedTime(e.ts))}</time><button class="fg-t" data-actref="${esc(e.ref || "")}"><span class="vb">${esc(e.verb)}</span>${e.title ? ` <b>${esc(e.title)}</b>` : ""}${e.verb.includes(e.tag) ? "" : ` <em>${esc(e.tag)}</em>`}${e.q ? `<small class="fg-q">«${esc(e.q)}»</small>` : ""}</button>${del}</li>`
+        : e.slop ? `<li class="${cls}"><time>${esc(feedTime(e.ts))}</time><button class="fg-t" data-slopgo="${esc(e.slop)}"><span class="vb">${esc(e.verb)}</span> <b>${esc(e.title)}</b> <em>СЛОП</em></button>${del}</li>`
         : e.join ? `<li class="fg-e"><time>${esc(feedTime(e.ts))}</time><span class="vb">${esc(e.verb)}</span></li>`
-        : `<li class="fg-e"><time>${esc(feedTime(e.ts))}</time><button class="fg-t" ${e.rd ? `data-frd="${esc(e.uid + "/" + e.rd.id)}"` : `data-fi="${esc(e.uid + "/" + e.it.id)}"`}><span class="vb">${esc(e.verb)}</span> <b>${esc(evTitle(e))}</b> <em>${esc(evKind(e))}</em>${e.it && /серию|серии \d/.test(e.verb) && epInfo(e.it) ? `<small class="fg-ep">${esc(epInfo(e.it))}</small>` : ""}${r != null ? ` <span class="fg-r ${rateCls(r)}">${num1(r)}</span>` : ""}${e.it && v6IsFirst(e.uid, e.it.id) ? `<span class="v6-first" title="Первым на сайте добавил это">первым на сайте</span>` : ""}</button>${e.it ? v6Rx(e.uid, e.it.id) : ""}</li>`; };
+        : `<li class="${cls}"><time>${esc(feedTime(e.ts))}</time><button class="fg-t" ${e.rd ? `data-frd="${esc(e.uid + "/" + e.rd.id)}"` : `data-fi="${esc(e.uid + "/" + e.it.id)}"`}><span class="vb">${esc(e.verb)}</span> <b>${esc(evTitle(e))}</b> <em>${esc(evKind(e))}</em>${e.it && /серию|серии \d/.test(e.verb) && epInfo(e.it) ? `<small class="fg-ep">${esc(epInfo(e.it))}</small>` : ""}${r != null ? ` <span class="fg-r ${rateCls(r)}">${num1(r)}</span>` : ""}${e.it && v6IsFirst(e.uid, e.it.id) ? `<span class="v6-first" title="Первым на сайте добавил это">первым на сайте</span>` : ""}</button>${e.it ? v6Rx(e.uid, e.it.id) : ""}${del}</li>`; };
     return `<article class="fg"><button class="fg-a" data-user="${esc(g.uid)}">${avaHTML(p)}</button>
       <div class="fg-b"><div class="fg-h"><button class="fg-n" data-user="${esc(g.uid)}">${esc(p.nick || "кто-то")}</button><span class="fg-d">${esc(feedAgo(g.ts))}</span>${g.ev.length > 1 ? `<span class="fg-c">${g.ev.length} ${plural(g.ev.length, "действие", "действия", "действий")}</span>` : ""}</div>${stLine(p)}
         <ul class="fg-l fg-tl">${shown.map(li).join("")}</ul>
@@ -1019,7 +1025,7 @@
       return `<button class="fgs-r" ${e.rd ? `data-frd="${esc(e.uid + "/" + e.rd.id)}"` : `data-fi="${esc(e.uid + "/" + e.it.id)}"`}>${e.rd ? rCover(e.rd) : posterHTML(e.it, {rate: false, tgt: false})}<span class="t"><span class="vb">${esc(feedTime(e.ts))} · ${esc(e.verb)}</span><b>${esc(evTitle(e))}</b><small>${esc(evKind(e))}${e.it && /серию|серии \d/.test(e.verb) && epInfo(e.it) ? " · " + esc(epInfo(e.it)) : ""}${e.it && genres(e.it)[0] ? " · " + esc(genres(e.it)[0].toLowerCase()) : ""}</small></span>${r != null ? `<span class="r ${rateCls(r)}">${num1(r)}</span>` : ""}</button>`; };
     const last = g.ev[g.ev.length - 1];
     const s = openSheet(`<div class="fgs-h">${avaHTML(p, "md")}<div><h3>${esc(p.nick || "")}</h3><p class="sub">${g.ev.length} ${plural(g.ev.length, "действие", "действия", "действий")} · ${esc(feedTime(last.ts))} — ${esc(feedTime(g.ts))}</p></div><button class="ib" data-user="${esc(g.uid)}">Профиль</button></div>
-      <div class="fgs">${g.ev.filter(e => !e.join || e.slop || e.soc).map(e => e.soc || e.slop ? socRow(e) : row(e)).join("")}</div>`, {wide: true});
+      <div class="fgs">${g.ev.filter(e => !e.join || e.slop || e.soc).map(e => { const r = e.soc || e.slop ? socRow(e) : row(e), del = fgDel(e); return del ? `<div class="fgs-w">${r}${del}</div>` : r; }).join("")}</div>`, {wide: true});
     s.el.addEventListener("click", e => { if (e.target.closest("[data-user],[data-actref],[data-slopgo]")) s.close(); });
   }
   // ================= 5.3: живая лента — комменты, лайки, встречи, заведения, книга жалоб, тир-листы =================

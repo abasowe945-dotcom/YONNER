@@ -338,8 +338,8 @@
     if (!ME){ $("aMain").innerHTML = `<div class="a-empty" style="margin-top:20px"><b>Нужно войти</b></div>`; return; }
     if (!FR){ $("aMain").innerHTML = `<h1 class="a-h1">Активность</h1><p class="a-sub">Загружаю…</p>`; loadFriends(); return; }
     const fa = document.activeElement, fid = fa && fa.id && /^(wl|bk)/.test(fa.id) ? fa.id : null, fsel = fid ? [fa.selectionStart, fa.selectionEnd] : null, sy = scrollY, td = today();
-    const others = FR.profiles.filter(p => p.user_id !== ME.id).map(p => {
-      const its = frItems(p.user_id), last = its.reduce((m, i) => (i._upd || "") > (m ? m._upd || "" : "") ? i : m, null);
+    const ok = actShown(), others = FR.profiles.filter(p => p.user_id !== ME.id).map(p => {
+      const its = frItems(p.user_id), last = its.filter(i => ok(p.user_id, {it: i})).reduce((m, i) => (i._upd || "") > (m ? m._upd || "" : "") ? i : m, null);
       return {p, last, ts: last ? last._upd : "", c: compat(p.user_id), n: its.filter(inLib).length};
     }).sort((a, b) => (b.ts || "").localeCompare(a.ts || ""));
     // друзья справа
@@ -486,7 +486,7 @@
     const el = $("fw"); if (!el) return;
     const w = (ROUTES[route] || {}).w;
     if (!(ME && FR && !FV && (w === "wGames" || w === "wKino"))){ el.hidden = true; return; }
-    const ev = FR.items.filter(i => i.uid !== ME.id && i._upd).sort((a, b) => b._upd.localeCompare(a._upd)).slice(0, 4);
+    const ok = actShown(), ev = FR.items.filter(i => i.uid !== ME.id && i._upd && ok(i.uid, {it: i})).sort((a, b) => b._upd.localeCompare(a._upd)).slice(0, 4);
     if (!ev.length){ el.hidden = true; return; }
     el.hidden = false; el.classList.toggle("min", fwHide);
     const html = fwHide ? `<button class="fw-pill" data-fwt="1" title="Активность друзей">${avaStack([...new Set(ev.map(i => i.uid))], 3)}<span>${ev.length}</span></button>`

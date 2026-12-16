@@ -181,7 +181,7 @@
     $("slGen").innerHTML = gl.length ? `<span>Жанры:</span>` + gshow.map(e => `<button class="slp-wc" type="button" data-sl-gen="${esc(e.k)}" aria-pressed="${slS.gen.has(e.k)}">${esc(e.l)}<i>${e.n}</i></button>`).join("") + (gl.length > gshow.length ? `<button class="slp-wc more" type="button" data-sl="genall">Ещё ${gl.length - gshow.length}</button>` : slS.genAll && gl.length > GMAX ? `<button class="slp-wc more" type="button" data-sl="genall">Свернуть</button>` : "") + (slS.gen.size ? `<button class="slp-wc more" type="button" data-sl="genclr">Сбросить</button>` : "") : "";
     slDrawGrid();
     // лента раздела
-    const ev = slEvents().slice(0, 60), feedTop = $("slFeed").scrollTop; // на узком экране CSS показывает только первые 12
+    const ok = actShown(), ev = slEvents().filter(e => ok(e.uid, {slop: e.id, ts: e.ts})).slice(0, 60), feedTop = $("slFeed").scrollTop; // на узком экране CSS показывает только первые 12
     $("slFeedSec").hidden = !ev.length;
     $("slFeed").innerHTML = ev.map(e => `<button class="slp-fe" type="button" data-sg="${esc(e.id)}">${e.uid ? avaHTML(profOf(e.uid), "sm") : `<i class="ic">${SLI.spark}</i>`}<span class="tx">${e.uid ? `<b>${esc(e.uid === ME.id ? "Ты" : profOf(e.uid).nick || "кто-то")}</b> ${esc(e.verb)} <b>${esc(e.title)}</b>${e.vd ? ` · ${esc(SL_VD[e.vd].toLowerCase())}` : ""}` : `<b>${esc(e.title)}</b> вышла — можно играть`}</span><time>${esc(slAgo(e.ts))}</time></button>`).join("");
     $("slFeed").scrollTop = feedTop;

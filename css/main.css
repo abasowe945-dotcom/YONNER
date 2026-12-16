@@ -3583,3 +3583,17 @@ html:has(body.view-open),body.view-open{overflow:hidden}
 /* 7.24: мини-окно из ленты — кнопка «Открыть карточку» под постером */
 .qa-top .fi-pc{flex:none;width:120px;display:grid;gap:8px;align-content:start}
 .fi-pc .ib.fi-open{width:100%;min-width:0;padding:8px 6px;font-size:12.5px;line-height:1.2}
+
+/* 7.26: убрать своё действие из ленты */
+.fg-tl li.fg-e.own{grid-template-columns:auto minmax(0,1fr) auto}
+.fg-del{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:8px;background:none;color:var(--c-dim);cursor:pointer;opacity:.55}
+.fg-del svg{width:14px;height:14px}
+.fg-del:hover{opacity:1;color:#ff6b5e;background:rgba(255,69,58,.14)}
+.fg-tl li.own > .fg-del{grid-column:3;grid-row:1;align-self:start;margin:-4px -4px -4px 0}
+@media (pointer:coarse){.fg-del{width:36px;height:36px}}
+.fgs-w{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px;align-items:center}
+/* 7.26: список дня в календаре на телефоне */
+.cdl .fgs-r{min-height:64px}
+.cdl .fgs-r .vb{display:block}
+.cdl-ev{display:grid;place-items:center;width:48px;height:48px;border-radius:10px;background:#ff375f;color:#fff}
+.cdl-ev svg{width:22px;height:22px}

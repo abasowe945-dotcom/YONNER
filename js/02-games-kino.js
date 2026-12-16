@@ -322,7 +322,7 @@
         <span class="c-legend"><span><i style="background:var(--r-green)"></i>7,5+</span><span><i style="background:var(--r-yel)"></i>5–7</span><span><i style="background:var(--r-red)"></i>до 5</span></span></div>
       <div class="c-dows"><div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div></div>
       <div class="c-grid" id="cGrid">${h}</div>
-      <p class="c-tip">${canWrite ? "Перетащи обложку на другой день, чтобы поменять дату. Пунктир — дата релиза." : "Клик по обложке открывает карточку."}</p>`;
+      <p class="c-tip">${calPhone() ? "Нажми на день, чтобы открыть его записи. Пунктир — дата релиза." : canWrite ? "Перетащи обложку на другой день, чтобы поменять дату. Пунктир — дата релиза." : "Клик по обложке открывает карточку."}</p>`;
     $("cPrev").onclick = () => { calM--; if (calM < 0){ calM = 11; calY--; } renderCal(); };
     $("cNext").onclick = () => { calM++; if (calM > 11){ calM = 0; calY++; } renderCal(); };
     $("cToday").onclick = () => { const n = new Date(); calY = n.getFullYear(); calM = n.getMonth(); renderCal(); };
@@ -352,7 +352,7 @@
         ${!FR ? `<span>Загружаю…</span>` : !me.length ? `<span>${all ? "В этом месяце у всех тихо" : `У ${esc(who)} в этом месяце пусто`}</span>` : ""}</div>
       <div class="c-dows"><div>Пн</div><div>Вт</div><div>Ср</div><div>Чт</div><div>Пт</div><div>Сб</div><div>Вс</div></div>
       <div class="c-grid c-grid-fr" id="cGrid">${h}</div>
-      <p class="c-tip">${all ? "Аватарка на обложке — чья запись. " : ""}Зелёная галочка — прошёл, «ДРОП» — бросил, без значка — начал играть или посмотрел. Клик по обложке открывает карточку.</p>`;
+      <p class="c-tip">${all ? "Аватарка на обложке — чья запись. " : ""}Зелёная галочка — прошёл, «ДРОП» — бросил, без значка — начал играть или посмотрел. ${calPhone() ? "Нажми на день, чтобы открыть его записи." : "Клик по обложке открывает карточку."}</p>`;
     $("cPrev").onclick = () => { calM--; if (calM < 0){ calM = 11; calY--; } renderCal(); };
     $("cNext").onclick = () => { calM++; if (calM > 11){ calM = 0; calY++; } renderCal(); };
     $("cToday").onclick = () => { const t = new Date(); calY = t.getFullYear(); calM = t.getMonth(); renderCal(); };
@@ -392,4 +392,34 @@
   }
   document.addEventListener("click", e => { if (route !== "calendar" || calUid || $("aMain").contains(e.target) === false) return; const d = e.target.closest && e.target.closest(".c-day.has"); if (!d || e.target.closest("[data-drag]") || e.target.closest("[data-ev]")) return;
     const n = items.filter(i => itemDate(i) === d.dataset.day).length; if (n > 1) calDaySheet(d.dataset.day); else { const it = items.find(i => itemDate(i) === d.dataset.day); if (it) openItem(it.id); } });
+
+  // 7.26: на телефоне клетки мелкие — нажатие в любое место дня открывает список, а уже из него идём в игру, фильм, книгу или встречу
+  const calPhone = () => matchMedia("(max-width:700px), (pointer:coarse)").matches;
+  function calDayRows(day){
+    const rows = [], cover = it => it._book ? rCover(it) : posterHTML(it, {tgt: false, rate: false, badge: false});
+    const push = (it, sub, rate, open) => rows.push({cv: cover(it), title: it.title, sub, rate: typeof rate === "number" ? rate : null, open});
+    if (typeof EV !== "undefined" && EV) EV.events.filter(e => e.starts_at && localDate(new Date(e.starts_at)) === day).forEach(e => rows.push({
+      cv: `<span class="cdl-ev${e.kind === "watch" ? " w" : ""}">${e.kind === "watch" ? ICON.film : ICON.party}</span>`, title: e.title, rate: null,
+      sub: `${e.kind === "watch" ? "смотрим" : "встреча"} · ${new Date(e.starts_at).toLocaleTimeString("ru-RU", {hour: "2-digit", minute: "2-digit"})}`, open: () => go(evRoute(e))}));
+    if (calUid) calEntries().filter(e => e.day === day).sort((x, y) => CAL_ORD[x.k] - CAL_ORD[y.k]).forEach(e => push(e.it, `${nickOf(e.it.uid)} ${CAL_K[e.k]}`, e.k === "start" || e.k === "readstart" ? null : e.it.rating, () => calOpenFr(calKey(e))));
+    else {
+      items.filter(i => calKeep(i) && itemDate(i) === day).sort((x, y) => (relOn(x) - relOn(y)) || (isGame(y) - isGame(x)) || (y.rating ?? -1) - (x.rating ?? -1))
+        .forEach(it => push(it, relOn(it) ? "релиз" : isGame(it) ? "игра · " + (GSTATUS[gStatus(it.status)] || "").toLowerCase() : `${(KTYPES[it.type] || "кино").toLowerCase()} · ${kLab(it).l.toLowerCase()}`, relOn(it) ? null : it.rating, () => openItem(it.id)));
+      calBooks().filter(e => e.day === day).forEach(e => push(e.it, CAL_K[e.k], e.k === "read" ? e.it.rating : null, () => calOpenBook(e.it.uid + "/" + e.it.id)));
+    }
+    return rows;
+  }
+  function calDayTap(day){
+    const rows = calDayRows(day); if (!rows.length) return;
+    if (rows.length === 1) return rows[0].open();
+    const s = openSheet(`<h3>${parseD(day).toLocaleDateString("ru-RU", {weekday: "long", day: "numeric", month: "long"}).replace(/^./, c => c.toUpperCase())}</h3>
+      <p class="sub">${rows.length} ${plural(rows.length, "запись", "записи", "записей")} · выбери, что открыть</p>
+      <div class="fgs cdl">${rows.map((r, i) => `<button type="button" class="fgs-r" data-cdl="${i}">${r.cv}<span class="t"><b>${esc(r.title)}</b><span class="vb">${esc(r.sub)}</span></span>${r.rate != null ? `<span class="r ${rateCls(r.rate)}">${num1(r.rate)}</span>` : ""}</button>`).join("")}</div>`);
+    s.el.addEventListener("click", ev => { const b = ev.target.closest("[data-cdl]"); if (!b) return; ev.stopPropagation(); s.close(); setTimeout(() => rows[+b.dataset.cdl].open(), 60); });
+  }
+  $("aMain").addEventListener("click", e => {
+    if (route !== "calendar" || !calPhone()) return;
+    const d = e.target.closest && e.target.closest(".c-day"); if (!d || !calDayRows(d.dataset.day).length) return;
+    e.preventDefault(); e.stopPropagation(); calDayTap(d.dataset.day);
+  }, true);
 

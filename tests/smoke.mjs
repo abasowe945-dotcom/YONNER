@@ -44,8 +44,8 @@ async function run() {
   const exe = process.env.CHROME_PATH || undefined;
   const browser = await pw.chromium.launch({executablePath: exe, args: ["--no-sandbox"]});
   const fails = [];
-  async function page(session, fx, label) {
-    const ctx = await browser.newContext({serviceWorkers: "block"}); const p = await ctx.newPage();
+  async function page(session, fx, label, opts = {}) {
+    const ctx = await browser.newContext({serviceWorkers: "block", ...opts}); const p = await ctx.newPage();
     const errs = []; p.on("pageerror", e => errs.push("pageerror: " + e.message)); p.on("console", m => { if (m.type() === "error" && !/Failed to load resource|net::ERR/.test(m.text())) errs.push("console: " + m.text()); });
     await ctx.route("**/*", async r => {
       const u = new URL(r.request().url());
@@ -279,6 +279,33 @@ async function run() {
     const hero = await p.evaluate(() => { const d = document.querySelector("#frT"), r = d.querySelector(".plfr").getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height), over: d.scrollWidth - d.clientWidth}; });
     if (hero.w !== 270 || hero.h !== 360 || hero.over > 0) fails.push("фото заведения: рамка на странице неверная " + JSON.stringify(hero));
     errs.forEach(e => fails.push("фото заведения: " + e)); await ctx.close(); }
+  // 7. лента: крестик только у своих действий, убранное не показывается; календарь на телефоне открывает список дня
+  { const sess = {user: {id: UID, email: "t@t.t"}, access_token: "x"}, fx = fixtures(3), d = new Date(), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    fx.profiles[0].birthday = "1995-01-01"; // иначе поверх календаря всплывает вопрос про день рождения
+    fx.items = [1, 2, 3].map(n => ({id: "m" + n, user_id: UID, data: {title: "Моя игра " + n, type: "game", status: "playing", date: day, createdAt: now}, updated_at: now}));
+    const {p, ctx, errs} = await page(sess, fx, "hide");
+    await p.evaluate(() => { location.hash = "#people"; }); await p.waitForTimeout(1500);
+    const f = await p.evaluate(async () => { const w = ms => new Promise(r => setTimeout(r, ms)), out = {}; window.confirm = () => true; actTab = "feed"; feedN = 99; renderPeople(); await w(500);
+      const all = () => FGROUPS.flatMap(g => g.ev), mine = () => all().filter(e => e.uid === ME.id).length;
+      out.foreign = [...document.querySelectorAll("#aMain [data-fdel]")].length !== mine() - FGROUPS.filter(g => g.uid === ME.id).reduce((a, g) => a + Math.max(0, g.ev.length - 5), 0);
+      const b = document.querySelector('#aMain [data-fdel^="i|m2|"]'); if (!b) return {...out, noBtn: true};
+      const n0 = mine(), t0 = all().length; b.click(); await w(800);
+      out.gone = mine() === n0 - 1 && all().length === t0 - 1 && !all().some(e => e.it && e.it.id === "m2");
+      out.kept = MYITEMS.some(i => i.id === "m2"); out.stored = (MEP.cosm.fhide || []).length === 1;
+      await saveProf({cosm: {theme: "base"}}); out.merge = (MEP.cosm.fhide || []).length === 1;
+      return out; });
+    if (f.noBtn || f.foreign || !f.gone || !f.kept || !f.stored || !f.merge) fails.push("лента: удаление своего действия " + JSON.stringify(f));
+    errs.forEach(e => fails.push("лента (удаление): " + e)); await ctx.close();
+    const m = await page(sess, fx, "phone", {viewport: {width: 390, height: 800}, hasTouch: true, isMobile: true});
+    await m.p.evaluate(() => { location.hash = "#calendar"; }); await m.p.waitForTimeout(1500);
+    const cell = m.p.locator(`#cGrid .c-day[data-day="${day}"]`); await cell.scrollIntoViewIfNeeded();
+    await cell.locator(".c-t").first().tap(); await m.p.waitForTimeout(600);
+    const list = await m.p.evaluate(() => ({rows: document.querySelectorAll(".cdl [data-cdl]").length, card: !document.getElementById("view").hidden}));
+    if (list.rows < 3 || list.card) fails.push("календарь на телефоне: нажатие на обложку не открыло список дня " + JSON.stringify(list));
+    else { if (process.env.SHOT) await m.p.screenshot({path: process.env.SHOT}); await m.p.locator(".cdl [data-cdl]").filter({hasText: "Моя игра 2"}).tap(); await m.p.waitForTimeout(900);
+      const card = await m.p.evaluate(() => ({sheet: !!document.querySelector(".cdl"), text: document.body.innerText.includes("Моя игра 2"), open: !document.getElementById("view").hidden || !document.getElementById("ce").hidden || !!document.querySelector(".sh")}));
+      if (card.sheet || !card.open) fails.push("календарь на телефоне: из списка не открылась карточка " + JSON.stringify(card)); }
+    m.errs.forEach(e => fails.push("календарь на телефоне: " + e)); await m.ctx.close(); }
   await browser.close();
   if (fails.length) { console.error("ПРОВАЛ:\n - " + [...new Set(fails)].join("\n - ")); process.exit(1); }
   console.log("OK: все разделы открылись без ошибок");
