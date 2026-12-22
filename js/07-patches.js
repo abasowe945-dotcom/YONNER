@@ -571,7 +571,7 @@
     $("aMain").innerHTML = `<h1 class="a-h1">Патчноуты</h1><p class="a-sub">Всё, что менялось на сайте, от свежего к старому. Текущая версия: <b>${PATCHES[0].v}</b>.</p>
       <div class="pn-season">Сезон 1 · сайт</div>${live.map((p, i) => patchCard(p, i === 0)).join("")}
       <div class="pn-season">Сезон 0 · прототип в Claude</div>${proto.map(p => patchCard(p, false)).join("")}
-      <p class="a-sub" style="text-align:center;margin:24px 0 8px">Сайт создан <b>Claude</b> · редактировал <b>H3RO</b> · с 7 ноября 2026</p>`;
+      <p class="a-sub" style="text-align:center;margin:24px 0 8px">Сайт создан <b><s>Claude</s> ChatGPT</b> · редактировал <b>H3RO</b> · с 7 ноября 2026</p>`;
     if (patchUnseen()){ lsSet("nexus_patch_seen", PATCH_LOUD().v); }
   }
   function patchPopup(){
